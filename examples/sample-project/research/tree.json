@@ -1,0 +1,19 @@
+{
+  "title": "Corvino family (sample)",
+  "places": { "Valdoro": "Valdoro, Example Province, Italy" },
+  "people": [
+    { "id": "antonio-1840", "name": "Antonio Corvino", "sex": "m", "birth": { "date": "~1840", "place": "Valdoro" }, "living": false },
+    { "id": "rosa-lanza", "name": "Rosa Lanza", "sex": "f", "birth": { "date": "~1846", "place": "Valdoro" }, "living": false },
+    { "id": "giuseppe-1871", "name": "Giuseppe Corvino", "sex": "m", "birth": { "date": "1871-04-02", "place": "Valdoro" }, "death": { "date": "1938" } }
+  ],
+  "families": [
+    { "id": "corvino-lanza", "partners": ["antonio-1840", "rosa-lanza"], "children": ["giuseppe-1871"],
+      "marriage": { "date": "1866-05-12", "place": "Valdoro" } }
+  ],
+  "sources": [
+    { "id": "valdoro-births-1871-42", "title": "Valdoro births 1871, act 42", "ledger": ["L001"],
+      "cites": [ { "person": "giuseppe-1871", "event": "birth" }, { "person": "antonio-1840" }, { "person": "rosa-lanza" } ] },
+    { "id": "valdoro-marriages-1866-9", "title": "Valdoro marriages 1866, act 9", "ledger": ["L002"],
+      "cites": [ { "person": "antonio-1840" }, { "person": "rosa-lanza" } ] }
+  ]
+}

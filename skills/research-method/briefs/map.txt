@@ -1,0 +1,10 @@
+MAPPING BRIEF: <ARCHIVE> <FILM OR VOLUME ID>, <PLACE / PARISH>. Images are whole open books or single pages, sometimes shot under glass (glare; a card may say so, e.g. "LAVORAZIONE CON VETRO"). One film can hold several books out of catalog order (baptisms, marriages, burials, indexes, later printed forms). Known points so far: <image = type, year, folio; ...>.
+
+For each image assigned to you, write ONE line to your notes file:
+<image> | type (BAPTISM / MARRIAGE / BURIAL / BIRTH / DEATH / CONFIRMATION / INDEX / TITLE / BLANK / DUPLICATE / OTHER) | year(s) (from entry dates such as "adì 3 maggio 1575" or "die 3 maii", from headers, or from the indiction number; "?" if not visible) | page or folio number(s) in the top corners (old and new if overwritten) | start or end of a book?
+
+Method: one look at a small version, then at most 2 crops (top corners for folios; one entry header for the date) with `python3 <plugin>/tools/box.py IN OUT x0 y0 x1 y1` (fractions of the image). Don't read entries in full. If it is an index, say how it is ordered (first name? surname? groom with bride?) and which letters it covers.
+
+At the end, summarise as ranges, e.g. "1350-1480: marriage book A, ff.1-150, 1565-1575, index at 1350-1360". Mark where books start and end. Final answer under 200 words.
+
+Your images: <files>. Crop folder: <folder>. Notes file: <notes file>.

@@ -1,0 +1,20 @@
+{
+  "_about": "Register maps for the sample project. All ids and numbers are made up.",
+  "sanmichele-bapt-1830-60": {
+    "archive": "familysearch",
+    "title": "Valdoro, San Michele, baptisms 1830-1860",
+    "where": { "film": "9999901" },
+    "images": 980,
+    "prefix": "9999901",
+    "points": { "12": "1830 Jan, f.1", "395": "1839 Nov, f.28", "412": "1840 Mar, f.31", "430": "1840 Dec, f.39", "975-980": "index 1850-60" },
+    "note": "Two-page spreads. About two folios per image."
+  },
+  "valdoro-civil": {
+    "archive": "antenati",
+    "title": "Valdoro, civil births and marriages 1866-1871",
+    "parts": {
+      "births-1871": { "where": { "ark": "an_ua900001" }, "images": 60, "prefix": "vb1871", "points": { "23": "acts 41-43", "57-60": "yearly index" } },
+      "marriages-1866": { "where": { "ark": "an_ua900002" }, "images": 30, "prefix": "vm1866", "points": { "11": "acts 9-10", "28-30": "yearly index" } }
+    }
+  }
+}

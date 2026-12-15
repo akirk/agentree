@@ -1,0 +1,11 @@
+{
+  "archives": {
+    "familysearch": { "enabled": true, "batchSize": 3, "pauseSeconds": 10 },
+    "antenati": { "enabled": true }
+  },
+  "surnames": [
+    { "name": "Corvino", "variants": ["Corvini", "Corbino", "Corvinus", "Corvinum"], "note": "Latin forms change endings: Corvini, Corvino, Corvinum" },
+    { "name": "Lanza", "variants": ["Lancia", "Lanzi"] }
+  ],
+  "checks": { "statusForbidden": [] }
+}

@@ -1,0 +1,27 @@
+{
+  "paths": {
+    "log": "research/RESEARCH-LOG.md",
+    "coverage": "research/COVERAGE.md",
+    "ledger": "research/ledger.jsonl",
+    "registers": "research/register-maps.json",
+    "archive": "research/archive",
+    "crops": "research/crops",
+    "downloads": "~/Downloads",
+    "nameIndex": "research/name-index",
+    "tree": "research/tree.json"
+  },
+  "archives": {
+    "familysearch": { "enabled": true, "batchSize": 3, "pauseSeconds": 10 },
+    "antenati": { "enabled": false }
+  },
+  "surnames": [
+    { "name": "Rossi", "variants": ["Russo", "De Rossi", "Rubeus"], "note": "Latin forms change endings: Rubei, Rubeo" }
+  ],
+  "givenNames": [
+    ["Giuseppe", "Joseph", "Joe"]
+  ],
+  "checks": {
+    "statusForbidden": []
+  },
+  "work": { "priority": "standard", "readers": 3 }
+}

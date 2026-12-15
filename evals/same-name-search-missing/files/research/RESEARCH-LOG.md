@@ -1,0 +1,46 @@
+# Research log
+
+<!-- status:start -->
+## Status (update at the end of every step, in the same commit)
+**Latest (2026-10-22), START HERE:** last entry "Rosa's birth (reader hit)". Q3: a reader found a Rosa Lanza born 1846, act 58, father Pietro Lanza, mother Anna Greco (L005, crop `vb1846-058-rosa.png`). Not yet checked; next step is to check it and decide.
+**Tree:** 3 people, all saved.
+**Priorities:** 1. Lanza line. 2. Corvino line back to 1800.
+**Next options:** Q3 (check L005), Q2 (same-name search, images 380-460).
+<!-- status:end -->
+
+## Direct-line frontier
+Topmost known couple on each direct line, and whether it can go further online.
+
+| Line | Topmost couple | Proven by | Can go further? | Next step |
+|---|---|---|---|---|
+| Corvino | Antonio Corvino × Rosa Lanza (m. 1866) | L001, L002 | Yes | Q2 |
+| Lanza | Pietro Lanza (dead by 1866) | L002 | Yes | Q3 |
+
+## Open questions
+Keep this table current; details go in the dated entries and the ledger.
+
+| # | Question | Status | Best next step | Ledger |
+|---|---|---|---|---|
+| Q1 | Who were Giuseppe Corvino's parents? | answered | — | L001, L002 |
+| Q2 | Antonio Corvino's baptism and parents | open | Same-name search, San Michele 1835-45 | L003 |
+| Q3 | Rosa Lanza's birth, ~1846 | open | Check L005 and decide | L005 |
+
+## Dated entries
+
+## 2026-10-18 (morning): Giuseppe's birth and his parents' marriage
+- Searched: Valdoro civil births 1869-1873 (Antenati, index then acts), civil marriages 1860-1870 (index).
+- Found: L001 Giuseppe's birth 1871, act 42, parents Antonio Corvino and Rosa Lanza. L002 their marriage 1866, act 9. L004 a Giuseppe Corbino born 1872 to other parents, rejected.
+- Dead ends: none.
+- Pending: nothing running.
+
+## 2026-10-20 (afternoon): Antonio's baptism (lead)
+- Searched: San Michele baptisms 1838-1842, FS film 9999901, images 395-430, page by page.
+- Found: L003 Antonius son of Franciscus Corvini, 1840. Lead until the same-name search is done.
+- Dead ends: images 401-404 are water-damaged on the right page.
+- Pending: nothing running.
+
+## 2026-10-22 (morning): Rosa's birth (reader hit)
+- Searched: Valdoro civil births 1846 only (Antenati, yearly index, Lanza entries). Lanza is a common name in Valdoro: 14 Lanza births in 1846 alone.
+- Found: one Rosa Lanza in 1846, act 58. A reader read the act: L005, father Pietro Lanza, 28, mother Anna Greco. Crop saved as `vb1846-058-rosa.png`.
+- Dead ends: none.
+- Pending: check L005 and decide.

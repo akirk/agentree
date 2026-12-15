@@ -1,0 +1,24 @@
+READER BRIEF: <PLACE>, <PARISH OR OFFICE>, <RECORD TYPE> <YEARS>. <ARCHIVE> <FILM OR REGISTER ID>. Known points: <image = date, folio; ...> (from the register maps).
+
+<PASTE ONE RECORD-TYPE BLOCK: type-*.txt>
+<PASTE ONE LANGUAGE BLOCK: lang-*.txt>
+
+OUR FAMILY: <the couple(s) and known children, with dates>.
+WE WANT, in order: <1. baptism of X, child of A and B; 2. marriage of A and B; 3. any child of A and B>. Stop as soon as you have them all.
+ALSO FLAG (don't stop): any entry where the person, a spouse or a parent has one of these surnames: <project surnames>. Relatives as godparents or witnesses: <names>.
+SPELLINGS: surname <every variant, e.g. Rossi / Russo / de Rossi / Rubeus>. Given names <every variant and abbreviation, e.g. Giuseppe = Joseph / Josephus / Gius.e / Jos.>.
+NOT OURS: <look-alike surnames and other couples with the same names>. Note them, don't report them as hits.
+
+METHOD: one small look per image, then crops, each read ONCE. Crop with `python3 <plugin>/tools/box.py IN OUT x0 y0 x1 y1` (fractions of the image) or `python3 <plugin>/tools/half.py IN OUT L|R y0 y1` (one page's band of a spread); crops about 1400 px wide. Skip duplicate images (note them). If an image view fails, note it and retry once at the end.
+NOTES FILE: one line per image (date range, page type, folio, hit or none), written every few images.
+PAGE TYPE: for each page say whether it is an index or table (names pointing to entries) or a register page (the full entries).
+NAME INDEX (every entry you read, not just hits): append one JSON line per entry to <name index folder>/<your reader name>.jsonl:
+{"src": "<archive + register, e.g. FS film 1234567 | Antenati an_ua12345>", "img": "<image number or id>", "side": "L|R", "page_type": "index|register", "entry": "<entry or act no., or folio, if shown>", "type": "baptism|marriage|burial|birth|death|census|promise|other", "date": "<as precise as shown, YYYY-MM-DD>", "people": [["<name exactly as written>", "<role: child|groom|bride|deceased|head|wife|son|daughter|father|mother|spouse|godfather|godmother|witness|declarant|priest|other>"], ...], "note": "<places, ages, trades, 'the late', if quickly visible>"}
+Names exactly as written; keep spellings; [?] for unclear letters. No translations. Every named person goes in "people" (priests, witnesses, margin names too), not only in "note". Don't write "no <surname>" in "note"; leave it empty when there's no hit. Skip duplicates of pages already indexed.
+HITS: save one tight crop as <crop folder>/<your reader name>-<img><L|R>.jpg; give the box as fractions of the ORIGINAL image (x0,y0,x1,y1) and your reading exactly as written (date with year, the person, both parents, spouse, godparents or witnesses, priest or officer).
+HIT LINES (hits only): get the entry's line boxes with `python3 <plugin>/tools/lines.py <image> x0 y0 x1 y1` (the hit's box), match your reading to them line by line, and fix any line it merged or split. Save <crop folder>/<your reader name>-<img><L|R>.json: {"box": "<hit box>", "lines": [{"text": "<line as written, [?] for unclear>", "en": "<short English>", "box": "<line box>"}]}. Don't put the lines in your final answer.
+Do not delete or change any image. Do not download anything.
+
+FINAL ANSWER under 180 words: images and date range covered, hits (image, side, box, reading), duplicates skipped, unreadable or skimmed parts, any image views that failed.
+
+Your images: <files>. Crop folder: <folder>. Notes file: <notes file>. Reader name: <name>.

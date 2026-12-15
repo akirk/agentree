@@ -1,0 +1,7 @@
+{
+  "name": "agentree",
+  "version": "0.2.0",
+  "description": "Agent harness for record-based genealogy research: method, tools, and archive adapters.",
+  "author": { "name": "Paul Maiorana" },
+  "skills": "./skills/"
+}

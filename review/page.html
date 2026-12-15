@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document Reviewer</title>
+<style>
+/* Dark only: scans read best against a dark surround. */
+:root{
+  /* Dark, leaning slate blue. */
+  --bg:#141921;--panel:#1a202b;--raised:#232a37;--raised-2:#2a3243;--stage:#0b0e14;--tip:#30394b;
+  --ink:#e7ebf1;--ink-2:#aab2c1;--ink-3:#737c8c;--rule:#2a3140;--rule-2:#364052;
+  --accent:#8fb7ed;--mark:#e8b23d;--line:#5ac3f0;--word:#ff5a92;--good:#6fc69a;--bad:#ec8775;
+  --r:8px;
+  /* Spacing scale for the right column: between sections, within a section, between close items. */
+  --s-sec:24px;--s-in:10px;--s-tight:6px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button,select{border:1px solid var(--rule-2);background:var(--raised);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--ink-3)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+kbd{font:600 10.5px/1 ui-monospace,Menlo,monospace;padding:3px 5px;border:1px solid var(--rule-2);border-radius:4px;color:var(--ink-2);background:transparent}
+.dim{color:var(--ink-3)}
+.small{font-size:12px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+svg.i[hidden]{display:none}
+
+/* Layout: the scan on the left, one column on the right (queue above the question). */
+#app{display:grid;grid-template-columns:1fr 420px;grid-template-rows:1fr;height:100%}
+@media (max-width:1200px){#app{grid-template-columns:1fr 360px}}
+#allDone{display:block;padding:10px 0 12px;color:var(--good);font-size:13px;font-weight:500;line-height:1.45}
+#allDone[hidden]{display:none}
+
+/* The scan, with its toolbar on top. */
+main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--stage)}
+#toolbar{flex:none;display:flex;align-items:center;gap:2px;height:58px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--rule)}
+#toolbar .sep{width:1px;height:30px;background:var(--rule-2);margin:0 8px}
+#toolbar .sp{flex:1}
+/* Icon with its name underneath. */
+.tb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:44px;height:48px;padding:0 6px;border:0;border-radius:7px;background:transparent;color:var(--ink-2)}
+.tb .tl{font-size:10.5px;line-height:1;font-weight:500;white-space:nowrap}
+.tb[hidden]{display:none}
+.tb:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.tb[aria-pressed=true]{background:rgba(143,182,232,.18);color:var(--accent)}
+.tb .dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--mark)}
+/* Tooltip for toolbar buttons: the name and its key, just below the toolbar. */
+#tip{position:fixed;z-index:30;display:flex;align-items:baseline;gap:10px;padding:7px 11px;border-radius:7px;background:var(--tip);color:var(--ink);font-size:12.5px;font-weight:500;line-height:1.2;letter-spacing:.005em;white-space:nowrap;box-shadow:0 8px 24px rgba(4,8,16,.55);pointer-events:none}
+#tip[hidden]{display:none}
+#tip kbd{border:0;padding:0;background:none;font:500 12px/1.2 system-ui,-apple-system,sans-serif;color:var(--ink-3)}
+#stageWrap{position:relative;flex:1;min-height:0;overflow:hidden}
+#views{position:absolute;inset:0;display:grid;gap:2px;grid-template-columns:1fr}
+/* Above the handwriting contact sheet: what it is. */
+#sheetNote{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:6px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheetNote b{color:var(--ink);font-weight:600}
+#sheetNote[hidden]{display:none}
+body.sheet #views{top:40px}
+/* A note from the agent, while it points at something on the scan. */
+#agentNote{position:absolute;z-index:6;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(640px,80%);display:flex;align-items:baseline;gap:10px;padding:10px 10px 10px 14px;border-radius:10px;background:var(--tip);color:var(--ink);font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(7,10,16,.6)}
+#agentNote[hidden]{display:none}
+#agentNote{cursor:pointer}
+#agentNote:hover{filter:brightness(1.12)}
+#agentNote .who{flex:none;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+#agentClose{flex:none;align-self:center;border:0;background:transparent;color:var(--ink-3);font-size:18px;line-height:1;padding:0 4px}
+#agentClose:hover{color:var(--ink)}
+body.comparing #views{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));grid-auto-rows:minmax(0,1fr)}
+.panel{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.pview{position:relative;flex:1;min-height:0;overflow:hidden}
+.pview.loading::after{content:"Loading image…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--ink-3)}
+.view-canvas{display:block;touch-action:none;cursor:grab}
+.view-canvas.dragging{cursor:grabbing}
+.plabel{flex:none;padding:7px 12px;font-size:12px;background:var(--panel);border-bottom:1px solid var(--rule);max-height:76px;overflow:hidden;color:var(--ink-2)}
+.plabel b{color:var(--ink)}
+.plabel .pv{font-family:Georgia,serif;font-style:italic;margin-top:2px;color:var(--ink)}
+.noimg{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px;text-align:center;color:var(--ink-2)}
+.noimg .dim{max-width:520px;word-break:break-all}
+#origFlag{position:absolute;z-index:2;left:50%;top:12px;transform:translateX(-50%);background:var(--mark);color:#000;font-weight:600;padding:3px 10px;border-radius:999px;font-size:12px}
+
+/* Adjust: a panel that drops from its toolbar button. */
+#adj{position:absolute;z-index:5;left:8px;top:8px;width:248px;padding:12px;background:rgba(26,32,43,.96);border:1px solid var(--rule-2);border-radius:var(--r);box-shadow:0 8px 28px rgba(7,10,16,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#adj.closed{display:none}
+#adj h2{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.seg{display:flex;margin-bottom:10px;background:rgba(7,10,16,.3);border-radius:6px;padding:2px}
+.seg button{flex:1;border:0;background:transparent;padding:4px 0;font-size:12px;color:var(--ink-2);border-radius:5px}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.14);color:var(--ink)}
+.sl{display:grid;grid-template-columns:72px 1fr 34px;align-items:center;gap:6px;font-size:12px;margin:3px 0;color:var(--ink-2)}
+.sl input{width:100%;accent-color:var(--accent)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-3)}
+#curveToggle{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:0;background:transparent;padding:2px 0;font-size:12px;color:var(--ink-2);text-align:left}
+#curveToggle:hover{color:var(--ink)}
+#curveToggle::before{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s}
+#adj.curve-open #curveToggle::before{transform:rotate(45deg)}
+#curve{display:none;width:100%;height:auto;aspect-ratio:44/30;background:rgba(7,10,16,.3);border:1px solid var(--rule-2);border-radius:5px;cursor:crosshair;touch-action:none;margin:4px 0 2px}
+#adj.curve-open #curve{display:block}
+#adjBody .row{display:flex;gap:6px;margin-top:10px}
+#adjBody .row>*{flex:1;font-size:12px;padding:5px 6px;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+#adjBody .row>*:hover{background:rgba(255,255,255,.1)}
+#adjBody .row>[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#adjNote{margin:10px 0 0}
+
+/* Full screen: the scan alone. */
+main:fullscreen{background:var(--stage)}
+main:-webkit-full-screen{background:var(--stage)}
+body.full #app{grid-template-columns:1fr 0}
+body.full aside{display:none}
+
+/* The right column. */
+aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--rule);background:var(--panel)}
+
+/* Queue: where you are, next/previous, and the full list on demand. */
+#queue{flex:none;padding:0 14px 0 24px;border-bottom:1px solid var(--rule)}
+/* Same height as the toolbar beside it. */
+#queue .qtop{display:flex;align-items:center;gap:6px;height:57px}
+#queue.open{padding-bottom:8px}
+#queue .qtitle{font-size:12.5px;color:var(--ink-2)}
+#queue .qtitle b{color:var(--ink);font-weight:600}
+#queue .qsp{flex:1}
+#queue .qnav{border:0;background:transparent;color:var(--ink-2);width:28px;height:26px;padding:0;border-radius:6px;font-size:16px;line-height:1}
+#queue .qnav:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+#queue .qnav:disabled{opacity:.3;cursor:default;background:transparent}
+#qAll{border:0;background:transparent;color:var(--ink-2);font-size:12.5px;padding:4px 8px;border-radius:6px}
+#qAll:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+#qlist{display:none;max-height:260px;overflow:auto;margin:6px -6px 4px -10px}
+#queue.open #qlist{display:block}
+#qlist h4{margin:10px 10px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;display:flex;justify-content:space-between}
+#qlist ol{list-style:none;margin:0;padding:0}
+#qlist a{display:flex;gap:8px;align-items:baseline;padding:5px 10px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:13px}
+#qlist a:hover{background:rgba(255,255,255,.05)}
+#qlist a.on{background:rgba(143,182,232,.14)}
+#qlist a.done{color:var(--ink-3)}
+#qlist .lp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#qlist .chip{font-size:11.5px;color:var(--ink-3);flex:none}
+#qlist a.sent .chip::before{content:"✓ ";color:var(--good)}
+/* Submit: sends the answers picked so far to the agent. */
+#submitRow{display:flex;align-items:center;gap:10px;padding:0 0 12px}
+#submitRow[hidden]{display:none}
+#submit{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;padding:7px 14px}
+#submit:hover{filter:brightness(1.08);border-color:var(--accent)}
+
+/* The question: sections spaced evenly (--s-sec), their parts closer (--s-in). */
+#item{flex:1;overflow:auto;padding:var(--s-sec) 24px 48px}
+#item .blk + .blk{margin-top:var(--s-sec)}
+#item p{margin:0}
+.kind{font-size:11.5px;line-height:1;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+.k-judgement{color:var(--mark)}
+.k-review{color:var(--good)}
+#item h2.q{font-size:21px;line-height:1.3;font-weight:600;margin:var(--s-in) 0 0}
+.why{margin-top:var(--s-tight) !important;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.where{font-size:13.5px;line-height:1.5;color:var(--ink-2);margin-bottom:28px !important}
+.where b{color:var(--ink);font-weight:600}
+#lines{list-style:none;margin:0;padding:4px;background:rgba(7,10,16,.18);border:1px solid var(--rule);border-radius:var(--r)}
+#lines li{display:flex;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+#lines li.nobox{cursor:default}
+#lines li:not(.nobox):hover{background:rgba(255,255,255,.04)}
+#lines li .ln{flex:none;width:16px;text-align:right;color:var(--ink-3);font-size:12px;line-height:21px;font-variant-numeric:tabular-nums}
+#lines li .lt{font-family:Georgia,serif;font-size:15px;line-height:21px}
+#lines li .le{color:var(--ink-3);font-size:12.5px;line-height:18px;margin-top:1px}
+#lines li.hot{background:rgba(90,195,240,.12)}
+#lines li.stuck{background:rgba(90,195,240,.18);border-color:rgba(90,195,240,.6)}
+#lines li.stuck .ln{color:var(--line);font-weight:700}
+mark.unclear{background:rgba(255,90,146,.22);color:var(--ink);border-radius:3px;padding:0 2px;font-style:normal;font-weight:700}
+
+.answers{display:flex;flex-direction:column;gap:var(--s-tight)}
+.answers button{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;font-size:15px;line-height:1.3;font-weight:500;background:var(--raised);border-color:var(--rule-2)}
+.answers button:hover{border-color:var(--ink-3);background:var(--raised-2)}
+.answers button.picked,.answers .other.picked{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:rgba(143,182,232,.1)}
+.answers .num{flex:none;width:16px;text-align:center;font:600 12px ui-monospace,Menlo,monospace;color:var(--ink-3)}
+.answers .other{display:flex;align-items:center;gap:12px;border:1px solid var(--rule-2);border-radius:6px;padding:0 6px 0 12px;background:var(--raised)}
+.answers .other:focus-within{border-color:var(--accent)}
+.answers .other input{flex:1;border:0;background:transparent;padding:10px 0;font-size:15px;line-height:1.3}
+.answers .other input:focus{outline:none}
+.answers .other input::placeholder{color:var(--ink-3)}
+.answers .row2{display:flex;gap:var(--s-tight)}
+.answers .row2 button{flex:1;font-size:13px;padding:9px 12px;color:var(--ink-2)}
+#note{display:block;width:100%;margin-top:var(--s-in);border:1px solid var(--rule);border-radius:6px;background:transparent;padding:8px 12px;font-size:13px}
+#note::placeholder{color:var(--ink-3)}
+#note:focus{outline:none;border-color:var(--accent)}
+.was{margin-top:var(--s-in) !important;font-size:12.5px;color:var(--ink-2)}
+#cmp,#exBtn{display:block;width:100%;padding:9px 12px;font-size:13px;color:var(--ink-2);background:transparent}
+#exBtn[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+/* Asking the agent for handwriting examples: shown on every item that has none yet. */
+#exFind{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;font-size:13px;color:var(--accent);border-color:rgba(143,182,232,.45);background:rgba(143,182,232,.08)}
+#exFind:hover{background:rgba(143,182,232,.16)}
+#exFind b{font-weight:600}
+#exFind .kbd{font-size:11px;color:var(--ink-3);border:1px solid var(--rule-2);border-radius:4px;padding:0 5px}
+.exfind p{margin-top:var(--s-tight) !important;line-height:1.45}
+.exwait{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.spin{flex:none;width:12px;height:12px;border:2px solid var(--rule-2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+#cmp:hover{color:var(--ink)}
+
+details.notes-box{border-top:1px solid var(--rule);padding-top:var(--s-in)}
+details.notes-box summary{cursor:pointer;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);font-weight:600}
+details.notes-box summary:hover{color:var(--ink-2)}
+details.notes-box h3{margin:var(--s-sec) 0 var(--s-tight);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3)}
+dl.meta{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:12.5px;margin:var(--s-in) 0 0}
+dl.meta dt{color:var(--ink-3)}
+dl.meta dd{margin:0;color:var(--ink-2)}
+.verbatim{margin:0;padding:10px 12px;border-left:2px solid var(--rule-2);background:rgba(7,10,16,.18);border-radius:0 6px 6px 0;font:italic 14.5px/1.5 Georgia,serif;color:var(--ink-2)}
+.notes{font-size:13px;color:var(--ink-2)}
+.notes p{margin:0 0 var(--s-tight) !important}
+.notes ul,.notes ol{margin:0 0 var(--s-tight);padding-left:20px}
+table.tests{border-collapse:collapse;width:100%;margin:0 0 var(--s-tight);font-size:12.5px}
+table.tests th,table.tests td{border-bottom:1px solid var(--rule);padding:4px 6px;text-align:left;vertical-align:top}
+table.tests td.pass{color:var(--good);font-weight:600}
+table.tests td.fail{color:var(--bad);font-weight:600}
+.empty h2{margin:0 0 var(--s-in);color:var(--ink);font-size:18px}
+.empty p{color:var(--ink-2)}
+
+#toast{position:fixed;z-index:9;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:8px;font-weight:600;box-shadow:0 4px 16px rgba(7,10,16,.4)}
+#toast.bad{background:var(--bad);color:#fff}
+#help{position:fixed;z-index:8;inset:0;background:rgba(7,10,16,.6);display:flex;align-items:center;justify-content:center}
+#help[hidden]{display:none}
+#help>div{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:20px 24px;max-width:640px;max-height:85vh;overflow:auto;box-shadow:0 10px 40px rgba(7,10,16,.5)}
+#help h2{margin:0 0 10px;font-size:16px}
+#help table{border-collapse:collapse;font-size:13px}
+#help td{padding:4px 14px 4px 0;vertical-align:top;color:var(--ink-2)}
+#help td:first-child{white-space:nowrap;color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="app">
+  <main>
+    <div id="toolbar" role="toolbar" aria-label="Scan tools">
+      <button type="button" class="tb" id="tAdj" aria-pressed="false" data-tip="Adjust image" data-key="E" aria-label="Adjust image">
+        <svg class="i" viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="8" cy="5" r="1.8" fill="var(--panel)"/><circle cx="13" cy="10" r="1.8" fill="var(--panel)"/><circle cx="6" cy="15" r="1.8" fill="var(--panel)"/></svg>
+        <span class="tl">Adjust</span>
+        <span class="dot" id="adjDot" hidden></span>
+      </button>
+      <span class="sep"></span>
+      <button type="button" class="tb" id="tView" data-tip="Show full page" data-key="0" aria-label="Show full page">
+        <svg class="i" id="iPage" viewBox="0 0 20 20"><rect x="5" y="2.5" width="10" height="15" rx="1.2"/><path d="M7.5 6.5h5M7.5 9.5h5M7.5 12.5h3"/></svg>
+        <svg class="i" id="iClose" viewBox="0 0 20 20" hidden><circle cx="8.5" cy="8.5" r="5"/><path d="M12.2 12.2 17 17M8.5 6.5v4M6.5 8.5h4"/></svg>
+        <span class="tl" id="tViewLabel">Full page</span>
+      </button>
+      <button type="button" class="tb" id="tEntry" aria-pressed="true" data-tip="Highlight entry" data-key="X" aria-label="Highlight entry">
+        <svg class="i" viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="10" rx="1" stroke-dasharray="2.5 2"/></svg>
+        <span class="tl">Entry</span>
+      </button>
+      <button type="button" class="tb" id="tWord" aria-pressed="true" data-tip="Highlight word" data-key="W" aria-label="Highlight word">
+        <svg class="i" viewBox="0 0 20 20"><path d="M3 10h3M14 10h3" opacity=".5"/><rect x="6.5" y="6.5" width="7" height="7" rx="1"/></svg>
+        <span class="tl">Word</span>
+      </button>
+      <button type="button" class="tb" id="tEx" aria-pressed="false" data-tip="Handwriting examples" data-key="H" aria-label="Handwriting examples" hidden>
+        <svg class="i" viewBox="0 0 20 20"><rect x="2.5" y="3" width="6.5" height="6" rx="1"/><rect x="11" y="3" width="6.5" height="6" rx="1"/><rect x="2.5" y="11" width="6.5" height="6" rx="1"/><rect x="11" y="11" width="6.5" height="6" rx="1"/></svg>
+        <span class="tl">Handwriting</span>
+      </button>
+      <span class="sep"></span>
+      <button type="button" class="tb" id="tLoupe" aria-pressed="false" data-tip="Loupe (or hold Space)" data-key="M" aria-label="Loupe">
+        <svg class="i" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5 17 17"/><circle cx="8.5" cy="8.5" r="2.2" opacity=".6"/></svg>
+        <span class="tl">Loupe</span>
+      </button>
+      <button type="button" class="tb" id="tZout" data-tip="Zoom out" data-key="−" aria-label="Zoom out">
+        <svg class="i" viewBox="0 0 20 20"><path d="M5 10h10"/></svg>
+        <span class="tl">Zoom out</span>
+      </button>
+      <button type="button" class="tb" id="tZin" data-tip="Zoom in" data-key="+" aria-label="Zoom in">
+        <svg class="i" viewBox="0 0 20 20"><path d="M5 10h10M10 5v10"/></svg>
+        <span class="tl">Zoom in</span>
+      </button>
+      <span class="sep"></span>
+      <button type="button" class="tb" id="tFull" aria-pressed="false" data-tip="Full screen" data-key="F" aria-label="Full screen">
+        <svg class="i" viewBox="0 0 20 20"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg>
+        <span class="tl">Full screen</span>
+      </button>
+      <span class="sp"></span>
+      <button type="button" class="tb" id="tKeys" data-tip="Keyboard shortcuts" data-key="?" aria-label="Keyboard shortcuts">
+        <svg class="i" viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="15" height="9" rx="1.5"/><path d="M5.5 8.5h.01M8.5 8.5h.01M11.5 8.5h.01M14.5 8.5h.01M7 11.5h6"/></svg>
+        <span class="tl">Shortcuts</span>
+      </button>
+    </div>
+    <div id="stageWrap">
+      <div id="sheetNote" hidden><b>Compare letters.</b> Handwriting can make some letters hard to identify, but they may be more clear in other words by the same writer. <span class="dim">Esc to go back.</span></div>
+      <div id="views"></div>
+      <div id="agentNote" title="Click to go back to this" hidden><span class="who">Agent</span><span id="agentText"></span><button type="button" id="agentClose" aria-label="Close">×</button></div>
+      <div id="adj" class="closed"><h2>Adjust image</h2><div id="adjBody"></div></div>
+      <span id="origFlag" hidden>Original</span>
+    </div>
+  </main>
+  <aside>
+    <section id="queue" aria-label="Queue">
+      <div class="qtop">
+        <span class="qtitle" id="progress"></span>
+        <span class="qsp"></span>
+        <button type="button" id="qAll" aria-expanded="false">Show all</button>
+        <button type="button" class="qnav" id="qPrev" title="Previous (K)" aria-label="Previous">‹</button>
+        <button type="button" class="qnav" id="qNext" title="Next (J)" aria-label="Next">›</button>
+      </div>
+      <p id="allDone" hidden></p>
+      <div id="submitRow" hidden><button type="button" id="submit" title="Send your answers to your agent (⌘Return)"></button><span id="watchNote" class="dim small"></span></div>
+      <div id="qlist"></div>
+    </section>
+    <div id="item"></div>
+  </aside>
+</div>
+<div id="toast" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="help" hidden><div>
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> …</td><td>Answer, in the order shown. The next open item follows</td></tr>
+    <tr><td><kbd>Return</kbd></td><td>Save what you typed in Something else</td></tr>
+    <tr><td><kbd>⌘</kbd> <kbd>Return</kbd></td><td>Submit: send your answers to your agent</td></tr>
+    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous item</td></tr>
+    <tr><td>Point, click</td><td>On a line in the list or on the scan: light that line. Click keeps it lit</td></tr>
+    <tr><td>Scroll, drag</td><td>Move the scan</td></tr>
+    <tr><td>Pinch, ⌘-scroll, double-click</td><td>Zoom (Option-double-click zooms out)</td></tr>
+    <tr><td><kbd>B</kbd> <kbd>0</kbd></td><td>Show the entry close up / show the full page</td></tr>
+    <tr><td><kbd>X</kbd> <kbd>W</kbd></td><td>Highlight entry / Highlight word, on or off</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
+    <tr><td><kbd>M</kbd>, hold <kbd>Space</kbd></td><td>Loupe on/off, or only while held. Scroll over it to change its zoom; Option-scroll its size</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Adjust image</td></tr>
+    <tr><td><kbd>A</kbd></td><td>Auto levels, from the entry</td></tr>
+    <tr><td><kbd>G</kbd></td><td>Next channel: colour, grey, red, green, blue. Faded brown ink often shows best in blue</td></tr>
+    <tr><td><kbd>I</kbd> <kbd>R</kbd></td><td>Invert / reset the image</td></tr>
+    <tr><td>hold <kbd>O</kbd></td><td>See the original while held</td></tr>
+    <tr><td><kbd>C</kbd></td><td>Compare with this person's other records</td></tr>
+    <tr><td><kbd>H</kbd></td><td>Handwriting examples: the word next to the same hand writing other words. <kbd>Esc</kbd> goes back. If there are none yet, asks your agent to find some</td></tr>
+  </table>
+  <p class="dim small">Adjustments are saved per book, so its other pages open with them. Curve: drag points, click to add one, double-click to remove.</p>
+</div></div>
+<script>
+/*APP*/
+</script>
+</body>
+</html>

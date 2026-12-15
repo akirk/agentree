@@ -1,0 +1,18 @@
+HANDWRITING EXAMPLES BRIEF. The user can't tell a word in one record and wants to compare the writer's letters in other words.
+
+THE WORD: <image file>, box <x0,y0,x1,y1> (fractions of the image). The question: <ask.question>. Choices: <ask.choices>.
+THE LETTERS IN DOUBT: <e.g. "A" or "g" in Angela / Agata; "1" or "7" in the year>.
+SAME HAND: this book, <archive folder of the book>. Look first at the pages either side of the word's page (<image numbers>), then further out, up to <N> images. A change of priest or clerk means a different hand: stop that way when the writing changes.
+PAGES ALREADY READ: <name index file(s) and lines for this book>. Use them to find entries that hold the words you want without reading every page.
+
+FIND 4 to 8 words by the same hand that settle the doubt:
+- the same word, or names with the same letters (other Angelas and Agatas, other words with "ng" or "g");
+- both choices if you can, so the user sees how this writer forms each one;
+- clear ones: not faded, not crossed out.
+
+METHOD: one small look per image, then tight crops, each read once. Crop with `python3 <plugin>/tools/box.py IN OUT x0 y0 x1 y1`. For each word, give a rough box and shrink it with `python3 <plugin>/tools/lines.py IMAGE x0 y0 x1 y1 --tight`; keep the rough box if the tight one takes in a ruled line or the fold.
+Do not delete or change any image. Do not download anything.
+
+SAVE <output file>: a JSON list, one object per word: {"image": "<file path as given>", "box": "x0,y0,x1,y1", "label": "<what it shows, e.g. his g in \"figlia\", f.12>"}. Labels plain and short, for the user. Same image file and same order as you read them.
+
+FINAL ANSWER under 80 words: how many words saved, which letters they show, and whether the hand changed on any page you looked at.
