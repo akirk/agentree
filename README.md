@@ -37,7 +37,7 @@ Adapters search archive sites and save copies of the record images to your compu
 
 **These are just examples. If you don't see an adapter that you need, you can still use agentree—your coding harness will create its own adapter.** Point your agent to `docs/adding-an-archive.md`.
 
-Adapters are not required, if
+Adapters are not required. If you'd rather download record images yourself, save them to the project's downloads folder and agentree will file and read them.
 
 | Archive | What it holds | What you need |
 |---|---|---|
