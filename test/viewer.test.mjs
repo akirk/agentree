@@ -288,7 +288,7 @@ test('the demo tree is valid and its page is built from the current viewer', () 
   const dir = new URL('../examples/demo-tree/', import.meta.url);
   const tree = JSON.parse(readFileSync(new URL('tree.json', dir), 'utf8'));
   assert.deepEqual(checkTree(tree), []);
-  assert.equal(readFileSync(new URL('tree.html', dir), 'utf8'), buildViewer({ tree, from: 'nora-corvino-1992' }),
+  assert.equal(readFileSync(new URL('tree.html', dir), 'utf8'), buildViewer({ tree, from: 'anna-roosevelt-halsted-1906' }),
     'examples/demo-tree/tree.html is out of date: rebuild it (examples/demo-tree/README.md)');
 });
 

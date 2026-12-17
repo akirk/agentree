@@ -35,17 +35,17 @@ To see what a project looks like a few sessions in, open `examples/sample-projec
 
 `tree.mjs view` writes your tree as one HTML file that opens in any browser. Click anyone for their facts and the records behind them, and center the tree on them:
 
-![The tree centered on one person, with his details open](docs/images/centered.png)
+![The tree centered on Franklin Roosevelt, with his details open](docs/images/centered.png)
 
 Pick any two people to see how they're related, through shared ancestors or through marriages:
 
-![How two people are related by marriage, as a chart](docs/images/related.png)
+![How Franklin and Eleanor Roosevelt are related: fifth cousins once removed](docs/images/related.png)
 
 The fan chart shows one person's ancestors in rings, with empty wedges for parents not yet found:
 
-![A fan chart of nine generations of ancestors](docs/images/fan.png)
+![A fan chart of Anna Roosevelt's ancestors](docs/images/fan.png)
 
-**[Try the demo](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html)**: a made-up family of 66 people over nine generations. Or jump to [two people related by marriage](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#related/walter-brandt-1930/carlo-ferrante-1905) or the [fan chart](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#fan/nora-corvino-1992).
+**[Try the demo](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html)**: the Roosevelts, 143 people from Wikidata. Or jump to [how Franklin and Eleanor are related](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#related/franklin-delano-roosevelt-1882/eleanor-roosevelt-1884) or the [fan chart](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#fan/anna-roosevelt-halsted-1906).
 
 ## Archive adapters
 
