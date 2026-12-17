@@ -14,9 +14,14 @@ fanEl.innerHTML = "<svg class='fan-svg' role='img' aria-label='Fan chart of ance
 const fanSvg = fanEl.querySelector('.fan-svg'), fanG = fanEl.querySelector('.fan-g'), fanKey = fanEl.querySelector('.fan-key');
 const fanBox = () => ({ w: fanEl.clientWidth - panelW(), h: fanEl.clientHeight });
 
-// The link for what's showing: the fan says who's in its middle; the tree says whose details are open.
+// The link for what's showing: the fan says who's in its middle; the tree says whose details are open, and
+// who it's centred on (#centered/<id>[/<open person>]). While the "How are they related?" chart is open, it
+// keeps its own link.
 function viewLink() {
-  const h = fanOn ? '#fan/' + encodeURIComponent(fanRoot.id) : selected ? '#' + encodeURIComponent(selected.id) : '';
+  if ($('relDlg').open) return;
+  const open = selected ? encodeURIComponent(selected.id) : '';
+  const h = fanOn ? '#fan/' + encodeURIComponent(fanRoot.id)
+    : centred ? '#centered/' + encodeURIComponent(centred.id) + (open ? '/' + open : '') : open ? '#' + open : '';
   history.replaceState(null, '', h || location.pathname + location.search);
 }
 
@@ -118,7 +123,7 @@ fanKey.addEventListener('mouseover', e => { const li = e.target.closest('li[data
 fanKey.addEventListener('mouseleave', () => { fanHover = null; fanLight(); });
 // Escape lets go of a pinned generation first, before it closes the details.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !fanOn || !fanPinned) return;
+  if (e.key !== 'Escape' || !fanOn || !fanPinned || $('relDlg').open) return;
   e.stopPropagation();
   fanPinned = null;
   fanKey.querySelectorAll('li.pinned').forEach(x => x.classList.remove('pinned'));
@@ -160,6 +165,7 @@ function fanCoast(trail, at) {
   fanSvg.addEventListener('pointerdown', e => {
     fanStop();
     if (e.button) return;
+    noSelect(e);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) {
       const [a, b] = [...fingers.values()], r = fanSvg.getBoundingClientRect();

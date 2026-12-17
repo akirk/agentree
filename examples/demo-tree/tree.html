@@ -1,0 +1,2124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family tree</title>
+<style>
+:root{--ground:#f6f4ef;--card:#fff;--surface:#fff;--ink:#1d1c1a;--ink-2:#5b5853;--ink-3:#8a867f;--rule:#e2ded6;--accent:#2f6f9f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ground:#16181a;--card:#22252a;--surface:#22252a;--ink:#ecebe8;--ink-2:#b4b1ab;--ink-3:#85827c;--rule:#33373c;--accent:#7fb2d9;color-scheme:dark}}
+:root[data-theme=dark]{--ground:#16181a;--card:#22252a;--surface:#22252a;--ink:#ecebe8;--ink-2:#b4b1ab;--ink-3:#85827c;--rule:#33373c;--accent:#7fb2d9;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+a{color:var(--accent)}
+header{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:color-mix(in srgb,var(--ground) 88%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
+header h1{font-size:16px;margin:0;font-weight:700}
+.dim{color:var(--ink-3)}
+header .meta{font-size:12px}
+.search{position:relative;margin-left:auto}
+.search input{width:220px;max-width:44vw;padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit}
+#hits{position:absolute;right:0;top:36px;margin:0;padding:4px;list-style:none;width:300px;max-width:90vw;background:var(--surface);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+#hits a{display:block;padding:6px 8px;border-radius:4px;text-decoration:none;color:var(--ink)}
+#hits a:hover,#hits a:focus{background:var(--ground)}
+button{font:inherit;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--ink-3)}
+#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage.dragging{cursor:grabbing}
+.controls{position:fixed;z-index:3;right:14px;bottom:14px;margin-bottom:env(safe-area-inset-bottom,0px)}
+#panel:not([hidden])~.controls{right:394px}
+.zoomers{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:3px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
+.zoomers button{width:34px;height:32px;padding:0;font:inherit;font-size:16px;font-weight:600;line-height:1;border:0;border-top:1px solid var(--rule);border-radius:0;background:transparent;color:var(--ink-2);cursor:pointer}
+.zoomers button:first-child{border-top:0}
+.zoomers button:hover{background:var(--ground);color:var(--ink)}
+.card{cursor:pointer}
+#stage .card,#stage [data-of]{transition:opacity .15s}
+/* Off the line: brothers, sisters and branches drawn lighter. */
+#stage .card.aside{opacity:.6}
+/* Following a line: everyone else fades. */
+#stage.lining .card:not(.lit){opacity:.22}
+#stage.lining .card.lit{opacity:1}
+#stage.lining [data-of]:not(.lit){opacity:.1}
+#stage.lining [data-of].lit{opacity:1}
+/* Buttons fade with their cards, a little less, so they still read as buttons. */
+#stage .tpill.aside{opacity:.75}
+#stage.lining .tpill[data-of]:not(.lit){opacity:.4}
+#stage .tpill:is(:hover,:focus-visible),#stage.lining .tpill[data-of]:is(:hover,:focus-visible){opacity:1}
+/* While dragging the tree or the fan, no text on the page gets selected. */
+html.no-select,html.no-select *{-webkit-user-select:none!important;user-select:none!important}
+/* The tree centred on someone from the panel: the header says so, and its × goes back to the start. */
+.chip{display:inline-flex;align-items:center;gap:0;max-width:260px;border-radius:999px;padding:4px 10px 4px 12px;font-size:12px;white-space:pre}
+.chip[hidden]{display:none}
+.chip b{overflow:hidden;text-overflow:ellipsis}
+.chip svg{width:10px;height:10px;flex:none;margin-left:8px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.card:focus{outline:none}
+.card:focus-visible rect.edge{stroke:var(--ink);stroke-opacity:1;stroke-width:2}
+.tpill{cursor:pointer}
+.tpill:hover rect{stroke-width:2}
+#panel{position:fixed;z-index:2;top:var(--hdr,57px);right:0;bottom:0;width:380px;max-width:100%;overflow:auto;padding:24px 20px 32px;background:var(--surface);border-left:1px solid var(--rule);box-shadow:-6px 0 24px rgba(0,0,0,.08)}
+#panel h2{margin:0 40px 2px 0;font-size:20px;line-height:1.25}
+#panel h3{margin:18px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2)}
+#panel p{margin:4px 0}
+#panel .x{position:absolute;top:16px;right:14px;font-size:20px;line-height:1;padding:4px 10px}
+#panel .act{margin:10px 0 4px}
+.facts{border-collapse:collapse;margin-top:12px;width:100%}
+.facts th{text-align:left;font-weight:600;color:var(--ink-2);padding:3px 12px 3px 0;vertical-align:top;white-space:nowrap}
+.facts td{padding:3px 0}
+.cite{font-size:11px;vertical-align:super}
+.note{white-space:pre-wrap}
+.recs{padding-left:20px;margin:4px 0}
+.recs li{margin:0 0 14px}
+.ev{margin:6px 0 0;padding:8px 10px;border-left:3px solid var(--rule);background:var(--ground);border-radius:0 6px 6px 0;font-size:13px}
+.ev blockquote{margin:4px 0;font-family:Georgia,serif;font-style:italic}
+.ev img{display:block;max-width:100%;margin:6px 0;border-radius:4px;border:1px solid var(--rule)}
+.ev .sk{margin-top:4px;color:var(--ink-2)}
+/* How they're related to the person the tree is from: the label opens the chart of the path between them. */
+#panel .p-rel{display:inline-flex;gap:6px;margin:8px 0 2px;padding:3px 11px;border:0;border-radius:999px;background:var(--ground);font-size:13px;font-weight:600;text-align:left}
+#panel .p-rel .how{font-weight:500;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#panel .p-how{display:block;margin:8px 0 2px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+/* How two people are related: just the people on the path between them. */
+#relDlg{max-width:min(1180px,calc(100% - 32px));width:max-content;min-width:min(620px,calc(100% - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--rule);border-top:4px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+#relDlg[open]{display:flex;flex-direction:column}
+#relDlg::backdrop{background:rgba(0,0,0,.35)}
+.rel-top{flex:0 0 auto;padding:18px 22px 14px;border-bottom:1px solid var(--rule)}
+.rel-head{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.rel-head h2{flex:1;font-size:19px;margin:0}
+.rel-head button[hidden]{display:none}
+.rel-pick{display:flex;align-items:center;gap:8px;position:relative}
+.rel-pick input{flex:1 1 0;min-width:0;font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink)}
+.rel-pick button{flex:0 0 auto;padding:6px 9px}
+.rel-pick button svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rel-results{position:absolute;z-index:2;top:100%;left:0;right:0;max-height:300px;overflow:auto;margin-top:4px;padding:4px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.rel-results button{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:6px 8px;background:none}
+.rel-results button.cur,.rel-results button:hover{background:var(--ground)}
+.rel-results .none{padding:8px;color:var(--ink-3)}
+.rel-body{flex:1 1 auto;overflow:auto;padding:18px 22px 26px;min-height:240px}
+/* The words stay put and wrap while a wide chart scrolls under them. */
+.rel-say{position:sticky;left:0;max-width:680px;margin:0 auto 20px;text-align:center}
+.rel-say h3{font-size:22px;line-height:1.2;margin:0 0 5px;text-wrap:balance}
+.rel-say p{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink-2);text-wrap:pretty}
+.rel-chart{position:relative;margin:0 auto}
+.rel-chart svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.rel-chart path{fill:none;stroke:var(--ink-3);stroke-width:1.6}
+.rel-chart path.wed{stroke:var(--ink-2);stroke-width:2;stroke-dasharray:5 4}
+.rel-card{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:left;padding:5px 10px 4px;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-top:3px solid var(--c);border-radius:3px}
+.rel-card:hover{border-color:var(--c)}
+.rel-card b{font-size:13px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rel-card span{font-size:11.5px;color:var(--ink-3)}
+.rel-card.end{background:color-mix(in srgb,var(--c) 14%,var(--card));border-color:var(--c);border-width:2px 2px 2px;border-top-width:3px}
+.rel-wed{position:absolute;transform:translate(-50%,-100%);font-size:11.5px;font-weight:600;color:var(--ink-2);padding-bottom:3px}
+@media (max-width:700px){#relDlg{max-width:none;width:100%;min-width:0;height:100%;max-height:none;margin:0;border-radius:0}.rel-top{padding:14px 14px 12px}.rel-body{padding:16px 14px 24px}.rel-pick input{font-size:16px}.rel-say h3{font-size:19px}}
+/* Tree or fan. */
+.views{display:inline-flex}
+.views button{border-radius:0;margin-left:-1px}
+.views button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.views button:last-child{border-radius:0 6px 6px 0}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+body.fan-on #stage{visibility:hidden}
+body.fan-on #open,body.fan-on #centred{display:none}
+/* The fan lies over the tree, under the header. */
+#fan{--mark:#c99a06;position:fixed;z-index:1;left:0;right:0;bottom:0;top:var(--hdr,57px);background:var(--ground);overflow:hidden;user-select:none;-webkit-user-select:none}
+#fan[hidden]{display:none}
+#fan .fan-svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#fan .fan-svg:active{cursor:grabbing}
+#fan .fan-p{cursor:pointer;outline:none}
+#fan .fan-p path,#fan .fan-p circle{fill:color-mix(in srgb,var(--c) 22%,var(--surface));stroke:var(--ground);stroke-width:1.5;vector-effect:non-scaling-stroke}
+#fan .fan-p:hover path,#fan .fan-p:hover circle,#fan .fan-p:focus-visible path,#fan .fan-p:focus-visible circle{fill:color-mix(in srgb,var(--c) 40%,var(--surface))}
+#fan .fan-p.me path,#fan .fan-p.me circle{stroke:var(--mark);stroke-width:2.5}
+#fan .fan-p.on path,#fan .fan-p.on circle{stroke:var(--ink);stroke-width:2.5}
+/* The middle needs no marking: the inner wedges would hide half the ring. */
+#fan .fan-p[data-s="0:0"] circle{stroke:var(--ground)!important;stroke-width:1.5!important}
+/* The thread down to the person the tree is from: a line from the middle, a dot and a name per step. */
+#fan .fan-thread{fill:none;stroke:var(--ink-3);stroke-width:1.5;vector-effect:non-scaling-stroke}
+#fan .fan-p.fan-down rect{fill:transparent;stroke:none}
+#fan .fan-p.fan-down circle{fill:var(--ground);stroke:var(--ink-3);stroke-width:1.5;vector-effect:non-scaling-stroke}
+#fan .fan-p.fan-down.me circle{fill:var(--mark);stroke:var(--mark)}
+#fan text{fill:var(--ink);text-anchor:middle;pointer-events:none}
+#fan text.b{font-weight:600}
+#fan text.y{fill:var(--ink-2)}
+#fan text.dn{text-anchor:start;fill:var(--ink-2)}
+#fan text.dn.you{font-weight:700;fill:var(--ink)}
+#fan .fan-down:hover text,#fan .fan-down:focus-visible text{fill:var(--ink);text-decoration:underline}
+#fan .fan-down:hover circle{stroke:var(--ink)}
+/* How far back a line goes, past the rings you can read. */
+#fan .fan-deep rect{fill:transparent;stroke:none}
+#fan .fan-deep text{fill:color-mix(in srgb,var(--c) 75%,var(--ink));font-weight:600;paint-order:stroke;stroke:var(--ground);stroke-linejoin:round}
+#fan .fan-deep text.start{text-anchor:start}
+#fan .fan-deep text.end{text-anchor:end}
+#fan .fan-deep:hover text,#fan .fan-deep:focus-visible text{text-decoration:underline}
+#fan .fan-gap{fill:none;stroke:var(--ink-3);stroke-opacity:.5;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+/* The key: a button ("30 ancestors, 6 generations") that opens to the count for each generation. */
+#fan .fan-key{position:absolute;left:12px;top:10px;font-size:12.5px;color:var(--ink-2);pointer-events:none}
+#fan .fan-key-btn{display:inline-flex;align-items:center;gap:7px;pointer-events:auto;font-weight:600;border-radius:999px;padding:6px 12px 6px 14px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#fan .fan-key-btn::after{content:"";width:7px;height:7px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+#fan .fan-key-btn[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+#fan .fan-key-btn[aria-expanded=false]~ol{display:none}
+#fan .fan-key ol{list-style:none;margin:6px 0 0;padding:8px 10px;display:grid;grid-template-columns:auto auto;column-gap:14px;pointer-events:auto;background:var(--surface);border:1px solid var(--rule);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#fan .fan-key li{display:contents;cursor:pointer}
+#fan .fan-key li>*{padding:1px 4px}
+#fan .fan-key li:hover>*{color:var(--ink);background:var(--ground)}
+#fan .fan-key li.pinned>*{background:var(--mark);color:#fff}
+#fan .fan-key b{font-weight:600;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+/* A generation lit from the key: it and the wedges out to it; everyone else fades. */
+#fan .fan-g.hl .fan-ring{opacity:1!important}
+#fan .fan-g.hl .fan-deeps{pointer-events:none}
+#fan .fan-g.hl .fan-p:not(.lit),#fan .fan-g.hl .fan-gap,#fan .fan-g.hl .fan-t text:not(.lit),#fan .fan-g.hl .fan-deeps{opacity:.18!important;transition:opacity .15s}
+#fan .fan-g.hl .fan-p.lit path,#fan .fan-g.hl .fan-p.lit circle{fill:color-mix(in srgb,var(--c) 55%,var(--surface))}
+#fan .fan-spots circle{fill:color-mix(in srgb,var(--c) 80%,var(--ink));stroke:var(--surface);pointer-events:none}
+#fan .fan-hint{position:absolute;left:16px;bottom:14px;right:70px;font-size:12.5px;color:var(--ink-3);pointer-events:none}
+@media (max-width:700px){#fan .fan-key{font-size:10.5px;left:6px;top:6px}#fan .fan-key-btn{font-size:11px}#fan .fan-hint{display:none}}
+@media (max-width:700px){#panel:not([hidden])~.controls{display:none}#panel{top:auto;height:62vh;width:100%;border-left:0;border-top:1px solid var(--rule);border-radius:12px 12px 0 0}.search{margin-left:0;width:100%}.search input{width:100%;max-width:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Family tree</h1>
+  <span class="meta dim" id="count"></span>
+  <span class="meta" id="fromWrap">From <b id="from"></b></span>
+  <button id="centred" class="chip" type="button" title="Back to the starting view" hidden>Centered on <b id="centredName"></b><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+  <div class="views" role="group" aria-label="View"><button id="vTree" type="button" aria-pressed="true">Tree</button><button id="vFan" type="button" aria-pressed="false">Fan</button></div>
+  <button id="fanBack" type="button" hidden disabled>Back</button>
+  <button id="open" type="button">Open all families</button>
+  <button id="reset" type="button">Reset</button>
+  <div class="search"><input id="q" type="search" placeholder="Find a person  ( / )" autocomplete="off" aria-label="Find a person"><ul id="hits" hidden></ul></div>
+</header>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Family tree"></svg>
+<div id="fan" hidden></div>
+<aside id="panel" hidden></aside>
+<dialog id="relDlg" aria-labelledby="relTitle">
+  <div class="rel-top">
+    <div class="rel-head"><h2 id="relTitle">How are they related?</h2><button id="relLink" type="button">Copy link</button><button id="relClose" type="button">Close</button></div>
+    <div class="rel-pick">
+      <input id="relA" type="search" placeholder="First person…" autocomplete="off" aria-label="First person">
+      <button id="relSwap" type="button" aria-label="Swap the two people" title="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+      <input id="relB" type="search" placeholder="Second person…" autocomplete="off" aria-label="Second person">
+      <div class="rel-results" id="relResults" hidden></div>
+    </div>
+  </div>
+  <div class="rel-body" id="relBody"><div class="rel-say" id="relSay" aria-live="polite"></div><div class="rel-chart" id="relChart"></div></div>
+</dialog>
+<div class="controls">
+  <div class="zoomers">
+    <button id="zin" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+    <button id="zout" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
+  </div>
+</div>
+<script>
+const DATA = {"title":"Corvino family (made up, for the demo)","tree":{"title":"Corvino family (made up, for the demo)","places":{"Valdoro":"Valdoro, Province of Altamonte, Italy","Montecerro":"Montecerro, Province of Altamonte, Italy","Hartford":"Hartford, Connecticut, USA","Altdorf":"Altdorf, Bavaria, Germany"},"people":[{"id":"francesco-corvino-1710","name":"Francesco Corvino","sex":"m","birth":{"date":"~1710","place":"Valdoro"},"death":{"date":"1780-03-02","place":"Valdoro"}},{"id":"rosa-lanza-1715","name":"Rosa Lanza","sex":"f","birth":{"date":"~1715"},"death":{"date":"1785","place":"Valdoro"}},{"id":"domenico-corvino-1740","name":"Domenico Corvino","sex":"m","birth":{"date":"1740-05-11","place":"Valdoro"},"death":{"date":"1810-01-20","place":"Valdoro"}},{"id":"anna-maria-pace","name":"Anna Maria Pace","sex":"f","birth":{"date":"~1745","place":"Montecerro"},"death":{"date":"1800","place":"Valdoro"}},{"id":"giuseppe-corvino-1770","name":"Giuseppe Corvino","sex":"m","birth":{"date":"1770-09-14","place":"Valdoro"},"death":{"date":"1840-12-01","place":"Valdoro"}},{"id":"maria-teresa-orsolini","name":"Maria Teresa Orsolini","sex":"f","birth":{"date":"1775-02-03","place":"Montecerro"},"death":{"date":"1845-07-19","place":"Valdoro"}},{"id":"sebastiano-marchetti","name":"Sebastiano Marchetti","sex":"m","birth":{"date":"~1775","place":"Valdoro"},"death":{"date":"1850","place":"Valdoro"}},{"id":"lucia-bellandi-1780","name":"Lucia Bellandi","sex":"f","birth":{"date":"1780","place":"Valdoro"},"death":{"date":"1855","place":"Valdoro"}},{"id":"antonio-corvino-1800","name":"Antonio Corvino","sex":"m","birth":{"date":"1800-06-13","place":"Valdoro"},"death":{"date":"1870-04-08","place":"Valdoro"},"events":[{"type":"occupation","date":"1830","text":"shepherd"}]},{"id":"vincenza-marchetti","name":"Vincenza Marchetti","sex":"f","birth":{"date":"1805-11-21","place":"Valdoro"},"death":{"date":"1875-02-14","place":"Valdoro"}},{"id":"giovanni-lanza-1805","name":"Giovanni Lanza","sex":"m","birth":{"date":"1805","place":"Valdoro"},"death":{"date":"1880","place":"Valdoro"}},{"id":"rosalia-calvi","name":"Rosalia Calvi","sex":"f","birth":{"date":"1810","place":"Montecerro"},"death":{"date":"1885","place":"Valdoro"}},{"id":"pietro-orsolini-1805","name":"Pietro Orsolini","sex":"m","birth":{"date":"1805","place":"Montecerro"},"death":{"date":"1870","place":"Montecerro"}},{"id":"domenico-corvino-1830","name":"Domenico Corvino","sex":"m","birth":{"date":"1830-08-02","place":"Valdoro"},"death":{"date":"1895-11-30","place":"Valdoro"}},{"id":"angela-corvino-1845","name":"Angela Corvino","sex":"f","birth":{"date":"1845-03-19","place":"Valdoro"},"death":{"date":"1915","place":"Valdoro"}},{"id":"teresa-lanza-1835","name":"Teresa Lanza","sex":"f","birth":{"date":"1835-12-08","place":"Valdoro"},"death":{"date":"1900-06-01","place":"Valdoro"}},{"id":"michele-lanza-1840","name":"Michele Lanza","sex":"m","birth":{"date":"1840-04-25","place":"Valdoro"},"death":{"date":"1910","place":"Valdoro"}},{"id":"francesco-orsolini-1835","name":"Francesco Orsolini","sex":"m","birth":{"date":"1835","place":"Montecerro"},"death":{"date":"1900","place":"Montecerro"}},{"id":"caterina-ferrante-1840","name":"Caterina Ferrante","sex":"f","birth":{"date":"1840","place":"Montecerro"},"death":{"date":"1910","place":"Montecerro"}},{"id":"luigi-ferrante-1835","name":"Luigi Ferrante","sex":"m","birth":{"date":"1835","place":"Montecerro"},"death":{"date":"1899","place":"Montecerro"}},{"id":"giovanna-pace-1838","name":"Giovanna Pace","sex":"f","birth":{"date":"1838","place":"Montecerro"},"death":{"date":"1905","place":"Montecerro"}},{"id":"pietro-corvino-1860","name":"Pietro Corvino","sex":"m","birth":{"date":"1860-01-17","place":"Valdoro"},"death":{"date":"1925-09-03","place":"Valdoro"},"events":[{"type":"occupation","date":"1890","text":"farmer"}]},{"id":"giuseppe-corvino-1866","name":"Giuseppe Corvino","sex":"m","birth":{"date":"1866-07-07","place":"Valdoro"},"death":{"date":"1935","place":"Valdoro"}},{"id":"lucia-orsolini-1864","name":"Lucia Orsolini","sex":"f","birth":{"date":"1864-04-30","place":"Montecerro"},"death":{"date":"1930-02-11","place":"Valdoro"}},{"id":"grazia-marchetti-1872","name":"Grazia Marchetti","sex":"f","birth":{"date":"1872","place":"Valdoro"},"death":{"date":"1945","place":"Valdoro"}},{"id":"vito-ferrante-1862","name":"Vito Ferrante","sex":"m","birth":{"date":"1862-10-12","place":"Montecerro"},"death":{"date":"1920","place":"Montecerro"}},{"id":"anna-bellandi-1866","name":"Anna Bellandi","sex":"f","birth":{"date":"1866","place":"Montecerro"},"death":{"date":"1900-03-15","place":"Montecerro"}},{"id":"filomena-calvi-1875","name":"Filomena Calvi","sex":"f","birth":{"date":"1875","place":"Montecerro"},"death":{"date":"1950","place":"Montecerro"}},{"id":"carmelo-lanza-1870","name":"Carmelo Lanza","sex":"m","birth":{"date":"1870-02-22","place":"Valdoro"},"death":{"date":"1940","place":"Hartford"}},{"id":"rosa-calvi-1872","name":"Rosa Calvi","sex":"f","birth":{"date":"1872","place":"Montecerro"},"death":{"date":"1950","place":"Hartford"}},{"id":"frederick-brandt","name":"Frederick Brandt","sex":"m","birth":{"date":"1870-03-03","place":"Altdorf"},"death":{"date":"1940-08-21","place":"Hartford"},"events":[{"type":"immigration","date":"1892","text":"ship Hesperia"}]},{"id":"anna-kessler","name":"Anna Kessler","sex":"f","birth":{"date":"1875","place":"Altdorf"},"death":{"date":"1950","place":"Hartford"}},{"id":"antonio-corvino-1890","name":"Antonio Corvino","sex":"m","birth":{"date":"1890-02-18","place":"Valdoro"},"death":{"date":"1962-05-27","place":"Hartford"},"events":[{"type":"immigration","date":"1910-04","text":"ship Aurelia"},{"type":"census","date":"1920","place":"Hartford"},{"type":"occupation","date":"1920","text":"tailor"}],"note":"Came to Hartford in 1910 to join his cousin Carmelo Lanza."},{"id":"giuseppina-corvino-1888","name":"Giuseppina Corvino","sex":"f","birth":{"date":"1888-05-01","place":"Valdoro"},"death":{"date":"1960","place":"Valdoro"}},{"id":"francesco-corvino-1893","name":"Francesco “Frank” Corvino","sex":"m","birth":{"date":"1893-12-02","place":"Valdoro"},"death":{"date":"1958","place":"Hartford"},"events":[{"type":"immigration","date":"1913","text":"ship Aurelia"}]},{"id":"lena-marchetti-1896","name":"Lena Marchetti","sex":"f","birth":{"date":"1896","place":"Valdoro"},"death":{"date":"1979","place":"Hartford"}},{"id":"maria-ferrante-1895","name":"Maria Ferrante","sex":"f","birth":{"date":"1895-09-09","place":"Montecerro"},"death":{"date":"1970-01-04","place":"Hartford"}},{"id":"carlo-ferrante-1905","name":"Carlo Ferrante","sex":"m","birth":{"date":"1905","place":"Montecerro"},"death":{"date":"1977","place":"Montecerro"}},{"id":"concetta-corvino-1900","name":"Concetta Corvino","sex":"f","birth":{"date":"1900-03-25","place":"Valdoro"},"death":{"date":"1981-10-10","place":"Hartford"}},{"id":"salvatore-lanza-1898","name":"Salvatore Lanza","sex":"m","birth":{"date":"1898-06-16","place":"Valdoro"},"death":{"date":"1975","place":"Hartford"},"events":[{"type":"occupation","date":"1930","text":"baker"}]},{"id":"henry-brandt-1900","name":"Henry Brandt","sex":"m","birth":{"date":"1900-01-09","place":"Hartford"},"death":{"date":"1970","place":"Hartford"}},{"id":"clara-weiss-1905","name":"Clara Weiss","sex":"f","birth":{"date":"1905","place":"Hartford"},"death":{"date":"1988","place":"Hartford"}},{"id":"george-hollis-1902","name":"George Hollis","sex":"m","birth":{"date":"1902","place":"Hartford"},"death":{"date":"1965","place":"Hartford"}},{"id":"joseph-corvino-1925","name":"Joseph “Joe” Corvino","sex":"m","birth":{"date":"1925-07-04","place":"Hartford"},"death":{"date":"2001-03-12","place":"Hartford"},"events":[{"type":"military","date":"1943","text":"US Army"},{"type":"occupation","date":"1950","text":"machinist"}]},{"id":"anthony-corvino-1922","name":"Anthony “Tony” Corvino","sex":"m","birth":{"date":"1922","place":"Hartford"},"death":{"date":"1990","place":"Hartford"}},{"id":"lucy-corvino-1927","name":"Lucy Corvino","sex":"f","birth":{"date":"1927","place":"Hartford"},"death":{"date":"2012","place":"Hartford"}},{"id":"robert-hayes-1925","name":"Robert Hayes","sex":"m","birth":{"date":"1925"},"death":{"date":"1999"}},{"id":"paul-corvino-1920","name":"Paul Corvino","sex":"m","birth":{"date":"1920","place":"Hartford"},"death":{"date":"1988","place":"Hartford"}},{"id":"frank-corvino-1923","name":"Frank Corvino","sex":"m","birth":{"date":"1923","place":"Hartford"},"death":{"date":"2004","place":"Hartford"}},{"id":"rose-lanza-1928","name":"Rose Lanza","sex":"f","birth":{"date":"1928-02-14","place":"Hartford"},"death":{"date":"2015-08-30","place":"Hartford"}},{"id":"carmela-lanza-1926","name":"Carmela Lanza","sex":"f","birth":{"date":"1926","place":"Hartford"},"death":{"date":"2018","place":"Hartford"}},{"id":"vincent-lanza-1931","name":"Vincent Lanza","sex":"m","birth":{"date":"1931","place":"Hartford"},"death":{"date":"2009","place":"Hartford"}},{"id":"walter-brandt-1930","name":"Walter Brandt","sex":"m","birth":{"date":"1930-11-02","place":"Hartford"},"death":{"date":"1999","place":"Hartford"}},{"id":"margaret-hollis-1933","name":"Margaret Hollis","sex":"f","birth":{"date":"1933-05-17","place":"Hartford"},"death":{"date":"2010","place":"Hartford"}},{"id":"teresa-corvino-1955","name":"Teresa Corvino","sex":"f","birth":{"date":"1955","place":"Hartford"}},{"id":"thomas-reilly-1953","name":"Thomas Reilly","sex":"m","birth":{"date":"1953"}},{"id":"daniel-corvino-1958","name":"Daniel Corvino","sex":"m","birth":{"date":"1958-04-22","place":"Hartford"}},{"id":"michael-corvino-1962","name":"Michael Corvino","sex":"m","birth":{"date":"1962","place":"Hartford"}},{"id":"dana-whitfield-1964","name":"Dana Whitfield","sex":"f","birth":{"date":"1964"}},{"id":"ellen-brandt-1960","name":"Ellen Brandt","sex":"f","birth":{"date":"1960-09-15","place":"Hartford"}},{"id":"paul-brandt-1957","name":"Paul Brandt","sex":"m","birth":{"date":"1957","place":"Hartford"}},{"id":"kate-reilly-1980","name":"Kate Reilly","sex":"f","birth":{"date":"1980"}},{"id":"sean-reilly-1983","name":"Sean Reilly","sex":"m","birth":{"date":"1983"}},{"id":"sam-corvino-1988","name":"Sam Corvino","sex":"m","birth":{"date":"1988","place":"Hartford"}},{"id":"nora-corvino-1992","name":"Nora Corvino","sex":"f","birth":{"date":"1992-06-03","place":"Hartford"}},{"id":"leo-corvino-1995","name":"Leo Corvino","sex":"m","birth":{"date":"1995"}}],"families":[{"id":"corvino-lanza-1738","partners":["francesco-corvino-1710","rosa-lanza-1715"],"children":["domenico-corvino-1740"],"marriage":{"date":"1738","place":"Valdoro"}},{"id":"corvino-pace-1766","partners":["domenico-corvino-1740","anna-maria-pace"],"children":["giuseppe-corvino-1770"],"marriage":{"date":"1766-10-05","place":"Valdoro"}},{"id":"corvino-orsolini-1797","partners":["giuseppe-corvino-1770","maria-teresa-orsolini"],"children":["antonio-corvino-1800"],"marriage":{"date":"1797-01-22","place":"Valdoro"}},{"id":"marchetti-bellandi-1800","partners":["sebastiano-marchetti","lucia-bellandi-1780"],"children":["vincenza-marchetti"],"marriage":{"date":"1800","place":"Valdoro"}},{"id":"corvino-marchetti-1828","partners":["antonio-corvino-1800","vincenza-marchetti"],"children":["domenico-corvino-1830","angela-corvino-1845"],"marriage":{"date":"1828-02-10","place":"Valdoro"}},{"id":"lanza-calvi-1832","partners":["giovanni-lanza-1805","rosalia-calvi"],"children":["teresa-lanza-1835","michele-lanza-1840"],"marriage":{"date":"1832","place":"Valdoro"}},{"id":"orsolini-1834","partners":["pietro-orsolini-1805"],"children":["francesco-orsolini-1835"]},{"id":"corvino-lanza-1858","partners":["domenico-corvino-1830","teresa-lanza-1835"],"children":["pietro-corvino-1860","giuseppe-corvino-1866"],"marriage":{"date":"1858-11-14","place":"Valdoro"}},{"id":"lanza-corvino-1866","partners":["michele-lanza-1840","angela-corvino-1845"],"children":["carmelo-lanza-1870"],"marriage":{"date":"1866","place":"Valdoro"}},{"id":"orsolini-ferrante-1862","partners":["francesco-orsolini-1835","caterina-ferrante-1840"],"children":["lucia-orsolini-1864"],"marriage":{"date":"1862","place":"Montecerro"}},{"id":"ferrante-pace-1860","partners":["luigi-ferrante-1835","giovanna-pace-1838"],"children":["vito-ferrante-1862"],"marriage":{"date":"1860","place":"Montecerro"}},{"id":"corvino-orsolini-1886","partners":["pietro-corvino-1860","lucia-orsolini-1864"],"children":["giuseppina-corvino-1888","antonio-corvino-1890","francesco-corvino-1893"],"marriage":{"date":"1886-06-20","place":"Valdoro"}},{"id":"corvino-marchetti-1895","partners":["giuseppe-corvino-1866","grazia-marchetti-1872"],"children":["concetta-corvino-1900"],"marriage":{"date":"1895","place":"Valdoro"}},{"id":"ferrante-bellandi-1890","partners":["vito-ferrante-1862","anna-bellandi-1866"],"children":["maria-ferrante-1895"],"marriage":{"date":"1890","place":"Montecerro"}},{"id":"ferrante-calvi-1903","partners":["vito-ferrante-1862","filomena-calvi-1875"],"children":["carlo-ferrante-1905"],"marriage":{"date":"1903","place":"Montecerro"}},{"id":"lanza-calvi-1896","partners":["carmelo-lanza-1870","rosa-calvi-1872"],"children":["salvatore-lanza-1898"],"marriage":{"date":"1896","place":"Valdoro"}},{"id":"brandt-kessler-1898","partners":["frederick-brandt","anna-kessler"],"children":["henry-brandt-1900"],"marriage":{"date":"1898","place":"Hartford"}},{"id":"corvino-ferrante-1920","partners":["antonio-corvino-1890","maria-ferrante-1895"],"children":["anthony-corvino-1922","joseph-corvino-1925","lucy-corvino-1927"],"marriage":{"date":"1920-10-17","place":"Hartford"}},{"id":"corvino-marchetti-1918","partners":["francesco-corvino-1893","lena-marchetti-1896"],"children":["paul-corvino-1920","frank-corvino-1923"],"marriage":{"date":"1918","place":"Hartford"}},{"id":"lanza-corvino-1924","partners":["salvatore-lanza-1898","concetta-corvino-1900"],"children":["carmela-lanza-1926","rose-lanza-1928","vincent-lanza-1931"],"marriage":{"date":"1924-09-07","place":"Hartford"}},{"id":"brandt-weiss-1928","partners":["henry-brandt-1900","clara-weiss-1905"],"children":["walter-brandt-1930"],"marriage":{"date":"1928","place":"Hartford"}},{"id":"hollis-1932","partners":["george-hollis-1902"],"children":["margaret-hollis-1933"]},{"id":"hayes-corvino-1950","partners":["robert-hayes-1925","lucy-corvino-1927"],"children":[],"marriage":{"date":"1950","place":"Hartford"}},{"id":"corvino-lanza-1952","partners":["joseph-corvino-1925","rose-lanza-1928"],"children":["teresa-corvino-1955","daniel-corvino-1958","michael-corvino-1962"],"marriage":{"date":"1952-06-21","place":"Hartford"}},{"id":"brandt-hollis-1955","partners":["walter-brandt-1930","margaret-hollis-1933"],"children":["paul-brandt-1957","ellen-brandt-1960"],"marriage":{"date":"1955","place":"Hartford"}},{"id":"reilly-corvino-1978","partners":["thomas-reilly-1953","teresa-corvino-1955"],"children":["kate-reilly-1980","sean-reilly-1983"],"marriage":{"date":"1978"}},{"id":"corvino-brandt-1985","partners":["daniel-corvino-1958","ellen-brandt-1960"],"children":["sam-corvino-1988","nora-corvino-1992"],"marriage":{"date":"1985-05-18","place":"Hartford"}},{"id":"corvino-whitfield","partners":["michael-corvino-1962","dana-whitfield-1964"],"children":["leo-corvino-1995"],"unmarried":true}],"sources":[{"id":"valdoro-births-1890-112","title":"Valdoro births 1890, act 112","cites":[{"person":"antonio-corvino-1890","event":"birth"},{"person":"pietro-corvino-1860"},{"person":"lucia-orsolini-1864"}]},{"id":"aurelia-1910-manifest","title":"Ship Aurelia passenger list, April 1910, line 14","cites":[{"person":"antonio-corvino-1890","event":"immigration"}]},{"id":"hartford-census-1920-4b","title":"Hartford census 1920, sheet 4B","cites":[{"person":"antonio-corvino-1890","event":"census"},{"person":"antonio-corvino-1890","event":"occupation"}]},{"id":"hartford-marriages-1920-301","title":"Hartford marriages 1920, no. 301","cites":[{"family":"corvino-ferrante-1920"},{"person":"antonio-corvino-1890"},{"person":"maria-ferrante-1895"}]},{"id":"hartford-births-1925-877","title":"Hartford births 1925, no. 877","cites":[{"person":"joseph-corvino-1925","event":"birth"},{"person":"antonio-corvino-1890"},{"person":"maria-ferrante-1895"}]},{"id":"valdoro-baptisms-1800-31","title":"Valdoro baptisms 1800, f. 31","cites":[{"person":"antonio-corvino-1800","event":"birth"},{"person":"giuseppe-corvino-1770"},{"person":"maria-teresa-orsolini"}]},{"id":"valdoro-marriages-1858-9","title":"Valdoro marriages 1858, act 9","cites":[{"family":"corvino-lanza-1858"},{"person":"domenico-corvino-1830"},{"person":"teresa-lanza-1835"}]},{"id":"valdoro-deaths-1780-4","title":"Valdoro burials 1780, f. 4","cites":[{"person":"francesco-corvino-1710","event":"death"}]}]},"ledger":{},"crops":"","from":"nora-corvino-1992"};
+// The tree file (skills/research-method/tree.md) as linked people, for the viewer: parents, marriages,
+// children in birth order, ancestors, and how two people are related. No imports and no DOM, so it runs
+// in the page and in Node tests. Extracted from a working family-tree site and made general.
+
+// Ledger entries come in as a map of id -> entry (only those the tree's sources list).
+function buildModel(tree, ledger = {}) {
+  const people = [], byId = new Map(), byUid = new Map();
+  (tree.people || []).forEach((p, i) => {
+    const n = { ...p, uid: 'n' + i, order: i, n: p.name, b: p.birth && p.birth.date, d: p.death && p.death.date, src: [] };
+    people.push(n);
+    byId.set(p.id, n);
+    byUid.set(n.uid, n);
+  });
+  const places = tree.places || {};
+  const families = (tree.families || []).map(f => ({
+    ...f,
+    partners: (f.partners || []).map(id => byId.get(id)).filter(Boolean),
+    children: (f.children || []).map(id => byId.get(id)).filter(Boolean),
+  }));
+  const parentFam = new Map(), partnerFams = new Map();
+  for (const f of families) {
+    for (const c of f.children) if (!parentFam.has(c)) parentFam.set(c, f);
+    for (const p of f.partners) { if (!partnerFams.has(p)) partnerFams.set(p, []); partnerFams.get(p).push(f); }
+  }
+  const sources = (tree.sources || []).map(s => ({ ...s, entries: (s.ledger || []).map(id => ledger[id] ? { id, ...ledger[id] } : { id }) }));
+  for (const s of sources) for (const c of s.cites || []) { const n = byId.get(c.person); if (n) n.src.push({ source: s, event: c.event, date: c.date }); }
+
+  const sexOf = n => n && (n.sex === 'm' || n.sex === 'f') ? n.sex : 'u';
+  const yearOf = s => { const m = s && String(s).match(/\d{4}/); return m ? +m[0] : null; };
+  // Fathers first, so "the father's line" is the default climb.
+  const parentsOf = n => {
+    const f = parentFam.get(n);
+    return f ? f.partners.slice().sort((a, b) => (sexOf(a) === 'm' ? 0 : 1) - (sexOf(b) === 'm' ? 0 : 1)) : [];
+  };
+  // Children in birth order: dated ones sorted into the places dated ones hold in the list; undated keep theirs.
+  const birthKey = n => {
+    const m = /(\d{4})(?:-(\d\d))?(?:-(\d\d))?/.exec(String(n.b || '').replace(/\?/g, '0'));
+    return m ? +m[1] * 10000 + +(m[2] || 0) * 100 + +(m[3] || 0) : null;
+  };
+  const inBirthOrder = kids => {
+    const dated = kids.filter(k => birthKey(k) !== null).sort((a, b) => birthKey(a) - birthKey(b));
+    let i = 0;
+    return kids.map(k => birthKey(k) !== null ? dated[i++] : k);
+  };
+  // Each of someone's marriages: the spouse and their children, oldest marriage first.
+  const famCache = new Map();
+  const fams = n => {
+    if (famCache.has(n)) return famCache.get(n);
+    const fs = (partnerFams.get(n) || []).slice().sort((a, b) => (yearOf(a.marriage && a.marriage.date) ?? 9999) - (yearOf(b.marriage && b.marriage.date) ?? 9999));
+    const out = fs.map(f => ({ fam: f, spouse: f.partners.find(p => p !== n) || null, kids: inBirthOrder(f.children) }));
+    famCache.set(n, out);
+    return out;
+  };
+  const spousesOf = n => fams(n).map(f => f.spouse).filter(Boolean);
+  const unwed = (a, b) => fams(a).some(f => f.spouse === b && f.fam.unmarried);
+  const siblingsOf = n => { const f = parentFam.get(n); return f ? f.children.filter(k => k !== n) : []; };
+
+  // Every ancestor with how many generations up; 0 is the person.
+  const ancCache = new Map();
+  const ancestors = n => {
+    if (ancCache.has(n)) return ancCache.get(n);
+    const m = new Map([[n, 0]]), q = [n];
+    while (q.length) { const c = q.shift(); parentsOf(c).forEach(p => { if (!m.has(p)) { m.set(p, m.get(c) + 1); q.push(p); } }); }
+    ancCache.set(n, m);
+    return m;
+  };
+  // Generations from each of two people up to their nearest shared ancestor. Half when only one of a couple is shared.
+  const blood = (a, t) => {
+    const A = ancestors(a), B = ancestors(t);
+    let best = null;
+    A.forEach((x, anc) => {
+      if (!B.has(anc)) return;
+      const y = B.get(anc);
+      if (!best || x + y < best.a + best.b) best = { a: x, b: y, n: 1, ancs: [anc] };
+      else if (x === best.a && y === best.b) { best.n++; best.ancs.push(anc); }
+    });
+    if (!best) return null;
+    best.half = best.a > 0 && best.b > 0 && best.n < 2;
+    return best;
+  };
+
+  const shortName = n => n.nick || (String(n.n).match(/“([^”]+)”/) || [])[1] || String(n.n).split(' ')[0];
+  const surnameOf = n => {
+    if (n.surname) return n.surname;
+    const w = String(n.n).replace(/“[^”]*”/g, '').replace(/\([^)]*\)/g, '').replace(/\*/g, '').trim().split(/\s+/);
+    if (w.length < 2) return '';
+    const i = w.length > 2 && /^(di|de|d'|da|del|della|lo|la|li|van|von|der|du|le)$/i.test(w[w.length - 2]) ? w.length - 2 : w.length - 1;
+    return w.slice(i).join(' ');
+  };
+  // Birth order among all of a parent's children, every marriage.
+  const rankOf = n => {
+    const p = parentsOf(n)[0];
+    if (!p) return null;
+    const sibs = [...new Set(fams(p).flatMap(f => f.kids))];
+    return sibs.length > 1 && sibs.includes(n) ? { i: inBirthOrder(sibs).indexOf(n) + 1, of: sibs.length } : null;
+  };
+
+  return { tree, people, byId, byUid, families, sources, places, sexOf, yearOf, parentsOf, fams, spousesOf, siblingsOf,
+    unwed, ancestors, blood, shortName, surnameOf, inBirthOrder, rankOf };
+}
+
+const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+const TIMES = ['', 'once', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times'];
+const ordinal = i => i + ((i % 100 >= 11 && i % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[i % 10] || 'th'));
+const bySex = (sex, f, m, x) => sex === 'f' ? f : sex === 'm' ? m : x;
+// Three or more greats read as a number: "3rd-great-grandfather".
+const greats = k => k >= 3 ? ordinal(k) + '-great-' : 'great-'.repeat(Math.max(0, k));
+
+// The kin word for { a, b } (generations up from each side to the shared ancestor).
+function kinTerm(r, sex) {
+  const { a, b } = r;
+  let t;
+  if (b === 0) t = a === 1 ? bySex(sex, 'mother', 'father', 'parent') : greats(a - 2) + 'grand' + bySex(sex, 'mother', 'father', 'parent');
+  else if (a === 0) t = b === 1 ? bySex(sex, 'daughter', 'son', 'child') : greats(b - 2) + 'grand' + bySex(sex, 'daughter', 'son', 'child');
+  else if (a === 1 && b === 1) t = bySex(sex, 'sister', 'brother', 'sibling');
+  else if (b === 1) t = greats(a - 2) + bySex(sex, 'aunt', 'uncle', 'aunt or uncle');
+  else if (a === 1) t = (b === 2 ? '' : greats(b - 3) + 'grand') + bySex(sex, 'niece', 'nephew', 'niece or nephew');
+  else {
+    const deg = Math.min(a, b) - 1, rem = Math.abs(a - b);
+    t = (ORD[deg] || deg + 'th') + ' cousin' + (rem ? ' ' + (TIMES[rem] || rem + ' times') + ' removed' : '');
+  }
+  if (r.half) t = (/[ -]/.test(t) ? 'half ' : 'half-') + t;
+  return t;
+}
+
+// How `t` is related to `me`, as a phrase ("Giovanni’s great-grandfather"), or null.
+// Blood first, then by marriage, then, for someone who married in, through their spouse.
+function relationTo(M, me, t) {
+  if (!me || !t) return null;
+  if (me === t) return null;
+  const O = M.shortName(me) + '’s', sex = M.sexOf(t);
+  const r = M.blood(me, t);
+  if (r) return O + ' ' + kinTerm(r, sex);
+  if (M.spousesOf(me).includes(t)) return O + ' ' + (M.unwed(me, t) ? 'partner' : bySex(sex, 'wife', 'husband', 'spouse'));
+  for (const s of M.spousesOf(t)) {
+    const rs = M.blood(me, s);
+    if (!rs) continue;
+    if (M.unwed(t, s)) return 'Partner of ' + O + ' ' + kinTerm(rs, M.sexOf(s)) + ' ' + M.shortName(s);
+    if (rs.b === 0) return O + ' step' + (rs.a === 1 ? '' : '-') + kinTerm(rs, sex);
+    if (rs.a === 0 && rs.b === 1) return O + ' ' + bySex(sex, 'daughter', 'son', 'child') + '-in-law';
+    if (rs.a === 1 && rs.b === 1) return O + ' ' + bySex(sex, 'sister', 'brother', 'sibling') + '-in-law';
+    return 'Married to ' + O + ' ' + kinTerm(rs, M.sexOf(s)) + ' ' + M.shortName(s);
+  }
+  for (const s of M.spousesOf(me)) {
+    const rt = M.blood(s, t);
+    if (!rt) continue;
+    if (rt.a === 1 && rt.b === 0) return O + ' ' + kinTerm(rt, sex) + '-in-law';
+    if (rt.a === 1 && rt.b === 1) return O + ' ' + bySex(sex, 'sister', 'brother', 'sibling') + '-in-law';
+    if (rt.a === 0 && rt.b === 1) return O + ' step' + bySex(sex, 'daughter', 'son', 'child');
+    return M.shortName(s) + '’s ' + kinTerm(rt, sex);
+  }
+  return null;
+}
+
+// "1815 – 1881", "b. ~1820", "d. 1938", "": years only; ~ < > kept.
+function lifeLine(n) {
+  const y = s => { const m = s && /^([~<>]?)(\d{4})/.exec(s); return m ? m[1] + m[2] : s && /^\d{3}\?|^\d{4}\/\d{4}/.test(s) ? s : ''; };
+  const b = y(n.b), d = y(n.d);
+  return b && d ? b + ' – ' + d : b ? 'b. ' + b : d ? 'd. ' + d : '';
+}
+
+// The tree drawn from one person. It climbs one line of parents at a time: above each couple only one of
+// the two has their parents drawn, and the other gets a button that moves the climb onto their side, so each
+// generation stays one family wide. Brothers and sisters start shown for that person's own generation and
+// their parents', and all the way up their surname line; further up, and for children off the line, a button
+// shows them. Labels say how each parent on the line is related to the person the tree is from.
+// No DOM: `measure(text, size, weight)` gives text widths (a canvas in the page, a guess in tests).
+
+const NC = { W: 132, H: 150, SP: 30, SIB: 40, FAM: 64, MY: 32 };
+NC.ROW = NC.H + 140;   // one generation, top to top
+NC.BUS = NC.H + 56;    // the level line to the children, from the parents' top
+NC.LANE = 32;          // a second marriage's line and button go one lane lower
+
+function createLayout(M, { measure }) {
+  const S = {
+    base: null,              // who the tree is from
+    chain: [],               // base, then one parent of each, up to the oldest
+    climbPick: new Map(),    // which parent the climb takes from someone
+    sibOpen: new Map(),      // a couple on the climb (by uid): their other children shown?
+    kidsOpen: new Map(),     // anyone else (by uid): their children shown?
+    openEverything: false,
+    units: [], vis: [], placed: [], lineSet: new Set(),
+    echoes: new Map(),       // person -> the spouse they're drawn beside; met among their parents' children, a dashed copy
+    linked: new Set(),       // echoes on the same row as their real card: a dashed line to it instead
+  };
+  const pillW = t => measure(t, 11, 700) + 20;
+  const sexOf = M.sexOf, shortName = M.shortName;
+
+  // The climb: from the base up through the parent picked at each step, or by default the one whose own
+  // parents are known, the father first.
+  function defaultParent(n) {
+    const ps = M.parentsOf(n), deep = ps.filter(x => M.parentsOf(x).length), pool = deep.length ? deep : ps;
+    return pool.find(x => sexOf(x) === 'm') || pool[0];
+  }
+  function climb(from) {
+    const out = from.slice();
+    for (let i = 0; i < 200; i++) {
+      const last = out[out.length - 1], ps = M.parentsOf(last);
+      if (!ps.length) break;
+      let nx = S.climbPick.get(last);
+      if (!ps.includes(nx)) nx = defaultParent(last);
+      if (out.includes(nx)) break;
+      out.push(nx);
+    }
+    return out;
+  }
+  const baseSurname = () => M.surnameOf(S.base).toLowerCase();
+  function sibsShown(p, ci) {
+    if (S.sibOpen.has(p.uid)) return S.sibOpen.get(p.uid);
+    const child = S.chain[ci - 1];
+    return S.openEverything || ci <= 2 || (!!baseSurname() && M.surnameOf(child).toLowerCase() === baseSurname());
+  }
+  function kidsShown(p, ci) {
+    return S.kidsOpen.has(p.uid) ? S.kidsOpen.get(p.uid) : S.openEverything || ci === 0 || M.parentsOf(p).includes(S.base);
+  }
+
+  // A unit is one person with their spouses beside them, and under each marriage the children shown.
+  // `ci` is the person's place on the climb (0 is the base), or -1 off it.
+  // Families, for colour: the tree starts as one family (0). Each time the climb turns onto the other
+  // parent's side, that parent and everyone above them is the next family. seg(ci) is the chain person's.
+  function seg(ci) {
+    let s = 0;
+    for (let i = 1; i <= ci; i++) if (S.chain[i] !== defaultParent(S.chain[i - 1])) s++;
+    return s;
+  }
+  // Each card's family: a chain person's own; the parent the climb didn't take keeps the family below;
+  // everyone else, the family of the unit they're drawn in.
+  function buildUnit(p, row, ci, mine, useg) {
+    const child = ci > 0 ? S.chain[ci - 1] : null;
+    if (ci >= 0) useg = seg(ci);
+    let fs = M.fams(p);
+    const spouses = [...new Set(fs.map(f => f.spouse).filter(Boolean))];
+    let cards;
+    if (spouses.length === 1) cards = sexOf(p) === 'f' && sexOf(spouses[0]) !== 'f' ? [spouses[0], p] : [p, spouses[0]];
+    else {
+      // With two marriages or more, the spouse on the line stands on the right and the others on the left;
+      // each marriage's children follow the same order.
+      const line = child ? M.parentsOf(child) : [];
+      const on = spouses.find(s => line.includes(s));
+      if (on) {
+        cards = [...spouses.filter(s => s !== on), p, on];
+        fs = fs.slice().sort((a, c) => cards.indexOf(a.spouse) - cards.indexOf(c.spouse));
+      } else cards = spouses.length ? [spouses[0], p, ...spouses.slice(1)] : [p];
+    }
+    const U = { p, row, ci, cards, fs, groups: [], ups: [], spSibs: [], seg: useg || 0, cardSeg: new Map() };
+    cards.forEach(c => U.cardSeg.set(c, ci > 0 && c !== p && M.parentsOf(child).includes(c) ? seg(ci - 1) : U.seg));
+    const open = ci > 0 ? sibsShown(p, ci) : kidsShown(p, ci);
+    if (ci > 0) {
+      S.lineSet.add(p);
+      // Each parent on the line carries their relationship on their card.
+      U.rel = new Map();
+      cards.forEach(c => {
+        if (!M.parentsOf(child).includes(c)) return;
+        S.lineSet.add(c);
+        U.rel.set(c, shortName(S.base) + '’s ' + kinTermUp(ci, sexOf(c)));
+      });
+    }
+    if (ci === 0 || mine) cards.forEach(c => S.lineSet.add(c));
+    fs.forEach(f => {
+      if (!f.kids.length) return;
+      const shown = open ? f.kids : f.kids.filter(k => k === child);
+      const hidden = f.kids.filter(k => !shown.includes(k)), others = f.kids.filter(k => k !== child);
+      const g = { f, key: (ci > 0 ? 's:' : 'k:') + p.uid, shown };
+      // On the line, brothers and sisters open from a button on the side of the card; open, a label names them.
+      if (ci > 0) {
+        if (!hidden.length && others.length) g.label = shortName(child) + '’s' + (f.kids.includes(child) ? ' siblings' : ' half-siblings');
+      } else if (others.length) {
+        g.closed = hidden.length > 0;
+        g.pill = shortName(p) + '’s' + (others.length === 1 ? ' child' : ' children') + (g.closed ? '  +' : '  −');
+      }
+      g.links = shown.filter(k => k !== child && S.linked.has(k));
+      g.kids = row > 60 ? [] : shown.filter(k => !g.links.includes(k)).map(k => k !== child && S.echoes.has(k) ? echoUnit(k, row + 1, U.seg)
+        : buildUnit(k, row + 1, k === child ? ci - 1 : -1, mine || ci === 0, U.seg));
+      U.groups.push(g);
+    });
+    // The sibling button, on the side of the card of the child on the line.
+    if (ci > 0) {
+      const sibs = fs.flatMap(f => f.kids).filter(k => k !== child).length;
+      const kc = U.groups.flatMap(g => g.kids).find(k => k.p === child);
+      if (sibs && kc) kc.sib = { key: 's:' + p.uid, text: open ? '−' : '+' + sibs,
+        title: (open ? 'Hide ' : 'Show ') + shortName(child) + '’s ' + sibs + (sibs === 1 ? ' brother or sister' : ' brothers and sisters') };
+    }
+    // The other parent on the climb, when their parents are known, gets a button to climb their side instead;
+    // beside the base, it starts the tree from that spouse. That spouse also gets their own sibling button.
+    const spSib = c => {
+      let up = S.climbPick.get(c);
+      if (!M.parentsOf(c).includes(up)) up = defaultParent(c);
+      const n = M.fams(up).flatMap(f => f.kids).filter(k => k !== c).length;
+      if (n) U.spSibs.push({ c, key: 'z:' + ci + ':' + c.uid, text: '+' + n,
+        title: 'Show ' + shortName(c) + '’s ' + n + (n === 1 ? ' brother or sister' : ' brothers and sisters') });
+    };
+    cards.forEach(c => {
+      if (c === p || !M.parentsOf(c).length) return;
+      if (ci > 0 && M.parentsOf(child).includes(c)) { U.ups.push({ c, key: 'c:' + ci + ':' + c.uid }); spSib(c); }
+      else if (ci === 0) { U.ups.push({ c, key: 'b:' + c.uid }); spSib(c); }
+      // Anyone else's spouse whose parents are on the tree: the button opens their parents' children.
+      else if (!S.linked.has(c)) U.ups.push({ c, key: 'o:' + c.uid });
+    });
+    return U;
+  }
+  const kinTermUp = (ci, sex) => {
+    const g = ci <= 1 ? '' : ci === 2 ? 'grand' : ci === 3 ? 'great-grand' : ci === 4 ? 'great-great-grand' : ordinalNum(ci - 2) + '-great-grand';
+    return g + (sex === 'f' ? 'mother' : sex === 'm' ? 'father' : 'parent');
+  };
+  const ordinalNum = i => i + ((i % 100 >= 11 && i % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[i % 10] || 'th'));
+  // Someone drawn beside their spouse, met again among their own parents' children: a dashed card, with a
+  // button back to the couple.
+  function echoUnit(k, row, useg) {
+    return { p: k, row, ci: -1, cards: [k], fs: [], groups: [], ups: [], spSibs: [], seg: useg, cardSeg: new Map([[k, useg]]), echo: { key: 'e:' + k.uid, text: 'Married to ' + shortName(S.echoes.get(k)) } };
+  }
+
+  // Each unit's children side by side, as close as their own families allow, and the unit centred over them.
+  function measureUnit(U) {
+    const SW = NC.W + NC.SP, pi = U.cards.indexOf(U.p);
+    U.w = U.cards.length * SW - NC.SP;
+    U.groups.forEach(g => {
+      const si = g.f.spouse ? U.cards.indexOf(g.f.spouse) : -1;
+      g.hasSp = si >= 0;
+      g.ax = si < 0 ? pi * SW + NC.W / 2 : (si > pi ? si * SW : (si + 1) * SW) - NC.SP / 2;
+    });
+    let l0 = 0, r0 = U.w;
+    const widen = (x, w) => { l0 = Math.min(l0, x - w / 2); r0 = Math.max(r0, x + w / 2); };
+    // The sibling button goes on the side away from the spouse; with a spouse on each side, just above the
+    // card. A spouse's own button goes on their far side.
+    if (U.echo) widen(NC.W / 2, pillW(U.echo.text));
+    if (U.sib) {
+      const bw = pillW(U.sib.text) - 4, n = U.cards.length;
+      if (pi > 0 && pi < n - 1) { U.sib.x = pi * SW + NC.W / 2; U.sib.y = -16; }
+      else { U.sib.x = n > 1 && pi === 0 ? -6 - bw / 2 : pi * SW + NC.W + 6 + bw / 2; widen(U.sib.x, bw); }
+    }
+    U.spSibs.forEach(s => {
+      const bw = pillW(s.text) - 4, i = U.cards.indexOf(s.c);
+      s.x = i < pi ? i * SW - 6 - bw / 2 : i * SW + NC.W + 6 + bw / 2;
+      widen(s.x, bw);
+    });
+    U.groups.forEach(g => { if (g.pill) widen(g.ax, pillW(g.pill)); if (g.label) widen(g.ax, pillW(g.label)); });
+    const kids = U.groups.flatMap(g => g.kids.map(k => ({ k, g })));
+    const acc = {};
+    kids.forEach(({ k, g }, j) => {
+      measureUnit(k);
+      const gap = j && g !== kids[j - 1].g ? NC.FAM : NC.SIB;
+      let off = 0;
+      if (j) {
+        off = -Infinity;
+        for (const d in k.cont) if (d in acc) off = Math.max(off, acc[d] + gap - k.cont[d][0]);
+        if (off === -Infinity) off = 0;
+      }
+      k.off = off;
+      for (const d in k.cont) acc[d] = Math.max(d in acc ? acc[d] : -Infinity, k.cont[d][1] + off);
+    });
+    let uo = 0;
+    const cont = {};
+    if (kids.length) {
+      const ds = kids.map(({ k }) => k.off + k.uo + k.cards.indexOf(k.p) * SW + NC.W / 2);
+      const as = U.groups.filter(g => g.kids.length).map(g => g.ax);
+      uo = (Math.min(...ds) + Math.max(...ds)) / 2 - (Math.min(...as) + Math.max(...as)) / 2;
+      // On the line, the parent the climb takes by default stands straight above the child, so the trunk runs
+      // straight up, even when the climb is turned onto the other side.
+      const j = U.ci > 0 ? kids.findIndex(({ k }) => k.ci === U.ci - 1) : -1;
+      if (j >= 0) {
+        const a = U.cards.indexOf(defaultParent(S.chain[U.ci - 1]));
+        uo = ds[j] - ((a >= 0 ? a : pi) * SW + NC.W / 2);
+      }
+      kids.forEach(({ k }) => {
+        for (const d in k.cont) {
+          const D = +d + 1, l = k.cont[d][0] + k.off, r = k.cont[d][1] + k.off;
+          cont[D] = cont[D] ? [Math.min(cont[D][0], l), Math.max(cont[D][1], r)] : [l, r];
+        }
+      });
+    }
+    cont[0] = [uo + l0, uo + r0];
+    const shift = -Math.min(...Object.values(cont).map(c => c[0]));
+    for (const d in cont) { cont[d][0] += shift; cont[d][1] += shift; }
+    U.uo = uo + shift;
+    kids.forEach(({ k }) => k.off += shift);
+    U.cont = cont;
+  }
+  function place(U, left) {
+    U.x = left + U.uo;
+    U.y = U.row * NC.ROW;
+    S.units.push(U);
+    U.cards.forEach((c, i) => S.vis.push({ n: c, x: U.x + i * (NC.W + NC.SP), y: U.y, rel: U.rel && U.rel.get(c), echo: !!U.echo, seg: U.cardSeg.get(c) }));
+    U.groups.forEach(g => g.kids.forEach(k => place(k, left + k.off)));
+  }
+  function layoutPass() {
+    S.lineSet = new Set();
+    const top = buildUnit(S.chain[S.chain.length - 1], 0, S.chain.length - 1, false);
+    measureUnit(top);
+    S.vis = []; S.units = [];
+    place(top, 0);
+  }
+
+  // Someone can turn up twice: beside their spouse, and among their own parents' children (cousins who
+  // married, or a spouse whose parents are on the tree). One place is theirs, beside the spouse whose unit
+  // comes first; the other becomes a dashed copy. If the copy is on the same row as the real card, the
+  // parents' line runs to the real card instead.
+  function findEchoes() {
+    const owner = new Map(), asSpouse = new Map();
+    S.units.forEach((U, i) => {
+      if (U.echo) return;
+      if (!owner.has(U.p)) owner.set(U.p, i);
+      U.cards.forEach(c => { if (c !== U.p && !asSpouse.has(c)) asSpouse.set(c, { i, by: U.p }); });
+    });
+    let changed = false;
+    asSpouse.forEach(({ i, by }, c) => {
+      if (!owner.has(c) || S.echoes.has(c) || S.chain.includes(c)) return;
+      // Both own a unit and each is the other's spouse card: the later unit gives way.
+      if (owner.has(by) && asSpouse.get(by) && asSpouse.get(by).by === c && owner.get(c) < owner.get(by) && !S.chain.includes(by)) return;
+      if (S.echoes.has(by)) return;
+      S.echoes.set(c, by);
+      changed = true;
+    });
+    return changed;
+  }
+  function build() {
+    if (!S.base) S.base = M.people[0];
+    S.chain = climb([S.base]);
+    S.echoes = new Map();
+    S.linked = new Set();
+    layoutPass();
+    for (let i = 0; i < 4 && findEchoes(); i++) layoutPass();
+    const homeY = new Map();
+    S.vis.forEach(v => { if (!v.echo) homeY.set(v.n, v.y); });
+    S.vis.forEach(v => { if (v.echo && homeY.get(v.n) === v.y) S.linked.add(v.n); });
+    if (S.linked.size) layoutPass();
+    const first = new Map();
+    // Where someone is drawn twice, their place beside their spouse is the one that counts.
+    S.vis.forEach(v => { if (!first.has(v.n) || first.get(v.n).echo && !v.echo) first.set(v.n, v); });
+    S.placed = [...first.keys()];
+    S.at = first;
+    return S;
+  }
+
+  // Ancestors of someone, the person first; including step through the chosen parents.
+  function ancFull(n) { return M.ancestors(n); }
+  function pathUp(from, to) {
+    const prev = new Map([[from, null]]), q = [from];
+    while (q.length && !prev.has(to)) { const x = q.shift(); M.parentsOf(x).forEach(p => { if (!prev.has(p)) { prev.set(p, x); q.push(p); } }); }
+    if (!prev.has(to)) return null;
+    const out = [];
+    for (let x = to; x; x = prev.get(x)) out.unshift(x);
+    return out;
+  }
+  // Turn the climb and open families so `n` is drawn: up from the base to the nearest shared ancestor,
+  // then down to them. False when they share no ancestor with the base.
+  function reveal(n) {
+    const A = ancFull(S.base);
+    let best = null;
+    [n, ...M.spousesOf(n)].forEach(t => ancFull(t).forEach((d, x) => {
+      if (A.has(x) && (!best || A.get(x) + d < best.d)) best = { d: A.get(x) + d, x, t };
+    }));
+    if (!best) return false;
+    const up = pathUp(S.base, best.x);
+    up.slice(0, -1).forEach((x, i) => S.climbPick.set(x, up[i + 1]));
+    const down = pathUp(best.t, best.x).reverse();
+    down.slice(0, -1).forEach((x, i) => {
+      const ci = up.indexOf(x);
+      if (ci > 0 && down[i + 1] === up[ci - 1]) return;
+      if (ci > 0) S.sibOpen.set(x.uid, true); else S.kidsOpen.set(x.uid, true);
+    });
+    return true;
+  }
+  // Show `n` on the tree: reveal from the base, else from the base's spouse, else start the tree from them.
+  function show(n) {
+    build();
+    if (S.vis.some(v => v.n === n && !v.echo)) return;
+    if (!reveal(n)) {
+      const b = S.base;
+      const s = M.spousesOf(b).find(s => { S.base = s; if (reveal(n)) return true; S.base = b; return false; });
+      if (!s) S.base = n;
+    }
+    build();
+    if (!S.placed.includes(n)) { S.base = n; build(); }
+  }
+
+  // The buttons on the tree. Returns the person to hold still on screen, if any.
+  //   s:<uid>      a couple's other children on the climb      k:<uid>   anyone else's children
+  //   c:<i>:<uid>  climb the other parent's side from there    b:<uid>   start the tree from the base's spouse
+  //   z:<i>:<uid>  climb a spouse's side with their brothers and sisters open
+  //   o:<uid>      open this spouse's parents' children        e:<uid>   back to them beside their spouse
+  function flip(key) {
+    const [kind, a, b] = key.split(':');
+    const node = uid => M.byUid.get(uid);
+    if (kind === 's' || kind === 'k') {
+      const n = node(a);
+      if (!n) return null;
+      const ci = S.chain.indexOf(n);
+      if (kind === 's') S.sibOpen.set(n.uid, !sibsShown(n, ci)); else S.kidsOpen.set(n.uid, !kidsShown(n, ci));
+      return { hold: kind === 's' && ci > 0 ? S.chain[ci - 1] : n };
+    }
+    if (kind === 'c') {
+      const c = node(b), child = S.chain[+a - 1];
+      if (c && child) S.climbPick.set(child, c);
+      return { hold: c };
+    }
+    if (kind === 'b') { const c = node(a); if (c) S.base = c; return { hold: c }; }
+    if (kind === 'z') {
+      const c = node(b), ci = +a;
+      if (!c) return null;
+      if (ci > 0) S.climbPick.set(S.chain[ci - 1], c); else S.base = c;
+      const up = climb([c])[1];
+      if (up) S.sibOpen.set(up.uid, true);
+      return { hold: c };
+    }
+    if (kind === 'o') {
+      const c = node(a), par = c && M.parentsOf(c)[0];
+      if (!par) return null;
+      if (!S.placed.includes(par) && !reveal(par)) return null;
+      build();
+      const ci = S.chain.indexOf(par);
+      (ci > 0 ? S.sibOpen : S.kidsOpen).set(par.uid, true);
+      return { goTo: c, echo: true };
+    }
+    if (kind === 'e') return { goTo: node(a) };
+    return null;
+  }
+
+  return { S, build, flip, reveal, show, climb, defaultParent, sibsShown, kidsShown, pillW, seg };
+}
+
+// The person to start from when none is given: the one with the most generations of ancestors above them,
+// the youngest of those.
+function defaultBase(M) {
+  let best = null, bestDepth = -1;
+  for (const p of M.people) {
+    const depth = Math.max(...M.ancestors(p).values());
+    const y = M.yearOf(p.b) ?? -Infinity;
+    if (depth > bestDepth || (depth === bestDepth && y > (M.yearOf(best.b) ?? -Infinity))) { best = p; bestDepth = depth; }
+  }
+  return best;
+}
+
+// The fan chart: someone in the middle and their ancestors in rings around them, one generation per ring,
+// father's side on the left. Each ring is as wide as its longest name needs, so every name can be read
+// once you zoom in; the inner rings write names across the wedge, the outer ones along the spoke. An empty
+// wedge is a parent not yet found. Past the last ring you can read, a mark says how far back each line
+// still goes. No DOM: this builds the SVG as text, and fanview.js puts it on the page.
+// Ported from a working family-tree site and made general.
+
+
+const FAN = {
+  SPAN: 240,              // degrees of the circle the fan covers
+  DEEP: 40,               // generations drawn at most (only a guard)
+  FIT: 4,                 // generations the starting view fits
+  RINGS: [72, 86, 86, 86], // the middle circle's radius, then the rings with names written across
+  DIM: 3, CLEAR: 6, HUGE: 50, // names fade in between these sizes on screen (px), and out again past the last
+  EM: .56,                // a letter's width, roughly, as a share of the text size
+  SIDES: 3,               // the generation whose people each give their ancestors a colour (8 great-grandparents)
+};
+const FAN_ACROSS = FAN.RINGS.length - 1;
+
+const fanEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fanPt = (r, a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+function fanWedge(r1, r2, a0, a1) {
+  const f = n => n.toFixed(4), big = a1 - a0 > 180 ? 1 : 0;
+  const [x0, y0] = fanPt(r2, a0), [x1, y1] = fanPt(r2, a1), [x2, y2] = fanPt(r1, a1), [x3, y3] = fanPt(r1, a0);
+  return 'M' + f(x0) + ' ' + f(y0) + 'A' + r2 + ' ' + r2 + ' 0 ' + big + ' 1 ' + f(x1) + ' ' + f(y1) +
+    'L' + f(x2) + ' ' + f(y2) + 'A' + r1 + ' ' + r1 + ' 0 ' + big + ' 0 ' + f(x3) + ' ' + f(y3) + 'Z';
+}
+
+// Father first, then mother; a missing one is null.
+function fanParents(M, n) {
+  const ps = M.parentsOf(n);
+  const dad = ps.find(p => M.sexOf(p) === 'm'), mum = ps.find(p => M.sexOf(p) === 'f');
+  const rest = ps.filter(p => p !== dad && p !== mum);
+  return [dad || rest.shift() || null, mum || rest.shift() || null];
+}
+
+// Everyone's place: generation g, slot i of 2^g, left to right. A missing parent of someone found gets an
+// empty slot. side: which of the great-grandparents' lines they're on, by the father's line inward (so the
+// person in the middle, their father and his father share the first colour), as the tree view keeps one
+// colour up the father's line and starts the next where the climb turns to a mother.
+function fanSlots(M, root) {
+  const out = [];
+  const sideOf = (g, i) => g <= FAN.SIDES ? i << (FAN.SIDES - g) : i >> (g - FAN.SIDES);
+  (function walk(n, g, i) {
+    out.push({ n, g, i, side: sideOf(g, i) });
+    if (!n || g >= FAN.DEEP) return;
+    fanParents(M, n).forEach((p, k) => walk(p, g + 1, 2 * i + k));
+  })(root, 0, 0);
+  return out;
+}
+
+const FAN_GENS = ['', 'Parents', 'Grandparents', 'Great-grandparents'];
+const fanGen = g => FAN_GENS[g] || (g - 2) + '× great-grandparents';
+// A name or date tagged with its wedge, so lighting a generation can keep the names on the lit wedges clear.
+const inSlot = (g, i, t) => t.replace('<text ', "<text data-s='" + g + ':' + i + "' ");
+function fanText(s, x, y, rot, fs, cls) {
+  // Out in the deepest rings a slot is a fraction of a unit tall: keep the places fine enough.
+  const f = n => n.toFixed(4);
+  return "<text x='" + f(x) + "' y='" + f(y) + "' font-size='" + fs.toPrecision(4) + "'" +
+    (rot ? " transform='rotate(" + f(rot) + ' ' + f(x) + ' ' + f(y) + ")'" : '') +
+    (cls ? " class='" + cls + "'" : '') + '>' + fanEsc(s) + '</text>';
+}
+// A name on two lines, broken where the lines come out most even.
+function fanSplit(s) {
+  const w = String(s).split(' ');
+  if (w.length < 2) return [s];
+  let best = null;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
+    if (!best || Math.max(a.length, b.length) < Math.max(best[0].length, best[1].length)) best = [a, b];
+  }
+  return best;
+}
+const fanLong = lines => Math.max(6, ...lines.map((s, k) => s.length * (k === lines.length - 1 && /\d/.test(s) ? .82 : 1)));
+
+// The rings' radii, out from the middle, and the text size for each generation along the spoke. Each outer
+// ring is as wide as its longest name or dates needs, at the size the ring's slice leaves room for.
+function fanRings(slots) {
+  const byGen = [], sizes = [], radii = [0];
+  slots.forEach(s => (byGen[s.g] = byGen[s.g] || []).push(s.n));
+  FAN.RINGS.forEach(w => radii.push(radii[radii.length - 1] + w));
+  for (let g = FAN_ACROSS + 1; g < byGen.length; g++) {
+    const r1 = radii[g], arc = r1 * FAN.SPAN / 2 ** g * Math.PI / 180;
+    const fs = Math.min(11, arc * .9 / 2.3);
+    const long = Math.max(14, ...byGen[g].filter(Boolean).map(n => fanLong([n.n, lifeLine(n)])));
+    sizes[g] = fs;
+    radii.push(r1 + long * fs * FAN.EM + fs * 1.6);
+  }
+  return { radii, sizes };
+}
+
+// The shortest line of parents from `from` up to `to`, both included, or null.
+function pathUp(M, from, to) {
+  const prev = new Map([[from, null]]), q = [from];
+  while (q.length && !prev.has(to)) { const x = q.shift(); M.parentsOf(x).forEach(p => { if (!prev.has(p)) { prev.set(p, x); q.push(p); } }); }
+  if (!prev.has(to)) return null;
+  const out = [];
+  for (let x = to; x; x = prev.get(x)) out.unshift(x);
+  return out;
+}
+
+// The way back: under the middle, a thread hanging from the middle circle down to `home` (the person the
+// tree is from), a dot and a name for each generation, nearest first, each a step to click. Someone not
+// descended to them goes down their own line to home's spouse, then to home.
+function fanThread(M, root, home) {
+  if (!home || root === home) return [];
+  let path = pathUp(M, home, root);
+  if (!path) {
+    const sp = M.spousesOf(home).find(s => pathUp(M, s, root));
+    path = sp ? [home, ...pathUp(M, sp, root)] : [home, root];
+  }
+  return path.slice(0, -1).reverse();
+}
+function fanDown(M, root, home) {
+  const steps = fanThread(M, root, home);
+  if (!steps.length) return { svg: '', h: 0 };
+  const fs = 12.5, gap = 25, top = FAN.RINGS[0] + 26, last = top + (steps.length - 1) * gap;
+  const out = ["<path class='fan-thread' d='M0 " + FAN.RINGS[0] + 'V' + last + "'/>"];
+  steps.forEach((n, k) => {
+    const y = top + k * gap, it = n === home, w = String(n.n).length * fs * FAN.EM + 30;
+    out.push("<g class='fan-p fan-down" + (it ? ' me' : '') + "' data-uid='" + fanEsc(n.uid) + "' tabindex='0' role='button' aria-label='Back down to " + fanEsc(n.n) + "'>" +
+      "<rect x='-10' y='" + (y - 11) + "' width='" + w.toFixed(1) + "' height='22'/>" +
+      "<circle r='" + (it ? 5 : 3.5) + "' cy='" + y + "'/>" + fanText(n.n, 13, y + 4.3, 0, fs, it ? 'dn you' : 'dn') + '</g>');
+  });
+  return { svg: "<g class='fan-downs'>" + out.join('') + '</g>', h: last + 14 };
+}
+
+// The whole fan for `root`: the SVG inside its zoom group, the key's text, and what the page needs to fade
+// names by zoom, mark lines going further, and fit the view. home: the person the tree is from.
+function drawFan(M, root, { home = null, selected = null } = {}) {
+  const slots = fanSlots(M, root), { radii, sizes } = fanRings(slots);
+  const R = g => radii[Math.min(g, radii.length - 1)];
+  const rings = [], texts = [], found = new Map(), people = new Set();
+  const put = (arr, g, s) => (arr[g] = arr[g] || []).push(s);
+  const note = (g, fs) => { sizes[g] = Math.min(sizes[g] || Infinity, fs); };
+  slots.forEach(({ n, g, i, side }) => {
+    if (g && n) { found.set(g, (found.get(g) || 0) + 1); people.add(n); }
+    const r1 = R(g), r2 = R(g + 1);
+    const w = FAN.SPAN / 2 ** g, a0 = -FAN.SPAN / 2 + i * w, a1 = a0 + w, am = (a0 + a1) / 2;
+    if (!n) {
+      put(rings, g, "<path class='fan-gap' d='" + fanWedge(r1, r2, a0, a1) + "'><title>" + fanGen(g).replace(/s$/, '') + ' not yet found</title></path>');
+      return;
+    }
+    const rel = home && home !== n ? relationTo(M, home, n) : null;
+    const tip = fanEsc(n.n) + (lifeLine(n) ? '\n' + fanEsc(lifeLine(n)) : '') + (rel ? '\n' + fanEsc(rel) : '');
+    put(rings, g, "<g class='fan-p" + (n === selected ? ' on' : '') + (n === home ? ' me' : '') + "' data-uid='" + fanEsc(n.uid) + "' data-s='" + g + ':' + i +
+      "' tabindex='0' role='button' aria-label='" + fanEsc(n.n) + "' style='--c:var(--s" + side + ")'><title>" + tip + '</title>' +
+      (g ? "<path d='" + fanWedge(r1, r2, a0, a1) + "'/>" : "<circle r='" + r2 + "'/>") + '</g>');
+    const dates = lifeLine(n);
+    if (!g) {
+      const lines = [...fanSplit(n.n), dates].filter(Boolean), fs = Math.min(14, r2 * 1.75 / fanLong(lines) / FAN.EM * .9);
+      note(g, fs);
+      lines.forEach((s, k) => {
+        const dl = dates && k === lines.length - 1;
+        put(texts, g, inSlot(g, i, fanText(s, 0, (k - (lines.length - 1) / 2) * fs * 1.2 + fs * .35, 0, dl ? fs * .82 : fs, dl ? 'y' : 'b')));
+      });
+    } else if (g <= FAN_ACROSS) {
+      // Across the wedge, turned to follow the ring, as big as fits. Never flipped: the outer slots tip only
+      // a little past upright, and each side reads the same way all the way round.
+      const rm = (r1 + r2) / 2, [x, y] = fanPt(rm, am), rot = am;
+      const room = r1 * w * Math.PI / 180 * .9, lines = [...fanSplit(n.n), dates].filter(Boolean);
+      const fs = Math.min(13, room / fanLong(lines) / FAN.EM, (r2 - r1) * .85 / (lines.length * 1.15));
+      note(g, fs);
+      lines.forEach((s, k) => {
+        const dl = dates && k === lines.length - 1;
+        const off = (k - (lines.length - 1) / 2) * fs * 1.15 + fs * .35, [ox, oy] = fanPt(off, rot + 180);
+        put(texts, g, inSlot(g, i, fanText(s, x + ox, y + oy, rot, dl ? fs * .82 : fs, dl ? 'y' : 'b')));
+      });
+    } else {
+      // Along the spoke, reading outward on the right, inward on the left.
+      const rm = (r1 + r2) / 2, [x, y] = fanPt(rm, am), rot = am < 0 ? am + 90 : am - 90, fs = sizes[g];
+      const lines = [n.n, dates].filter(Boolean);
+      lines.forEach((s, k) => {
+        const off = (k - (lines.length - 1) / 2) * fs * 1.15 + fs * .35, [ox, oy] = fanPt(off, rot + 180);
+        put(texts, g, inSlot(g, i, fanText(s, x + ox, y + oy, rot, k ? fs * .82 : fs, k ? 'y' : 'b')));
+      });
+    }
+  });
+  // How far back each slot's line goes (its deepest found ancestor), for the marks past the readable rings.
+  const at = new Map(slots.map(s => [s.g + ':' + s.i, s]));
+  const deepOf = (g, i) => {
+    const s = at.get(g + ':' + i);
+    if (!s || !s.n) return -1;
+    if (s.D === undefined) s.D = Math.max(g, deepOf(g + 1, 2 * i), deepOf(g + 1, 2 * i + 1));
+    return s.D;
+  };
+  deepOf(0, 0);
+  const down = fanDown(M, root, home);
+  // Each ring and its names in their own layer, so they can fade by ring; all the names over all the rings.
+  const svg = rings.map((r, g) => "<g class='fan-ring' data-g='" + g + "' data-fs='" + sizes[g] + "'>" + r.join('') + '</g>').join('') +
+    texts.map((t, g) => "<g class='fan-t' data-g='" + g + "' data-fs='" + sizes[g] + "'>" + t.join('') + '</g>').join('') +
+    "<g class='fan-deeps'></g><g class='fan-spots'></g>" + down.svg;
+  // The key: how many of each generation are found, out of how many there were.
+  const deep = Math.max(...slots.map(s => s.g));
+  const key = [];
+  let back = 0;
+  for (let g = 1; g <= deep; g++) {
+    if (found.get(g)) back = g;
+    if (found.get(g) || g <= 3) key.push({ g, label: fanGen(g), found: found.get(g) || 0, of: 2 ** g });
+  }
+  return {
+    svg, slots, sizes, radii, key, downH: down.h,
+    summary: people.size + (people.size === 1 ? ' ancestor' : ' ancestors') + (back ? ', ' + back + (back > 1 ? ' generations' : ' generation') : ''),
+    // Zoom in far enough to read the smallest names.
+    kMax: Math.max(8, FAN.CLEAR * 1.6 / Math.min(...sizes.filter(Boolean))),
+  };
+}
+
+// The starting view: the first generations filling a w × h box, the fan's point a little below the middle.
+function fanFit(F, w, h) {
+  const R = F.radii[Math.min(FAN.FIT + 1, F.radii.length - 1)];
+  const below = -R * Math.cos(FAN.SPAN / 2 * Math.PI / 180);
+  const k = Math.min(w / (2 * R), (h - 40) / (R + Math.max(below, F.radii[1], F.downH))) * .96;
+  return { x: w / 2, y: 20 + R * k, k };
+}
+
+// How opaque each layer is at zoom k: a ring's names show once they're big enough on screen to read, and
+// fade again when so big the screen can't use them; until its names show, the ring itself is a little faint.
+function fanFade(fs, k, names) {
+  const clamp = v => Math.min(1, Math.max(0, v)), px = fs * k;
+  const o = px ? clamp((px - FAN.DIM) / (FAN.CLEAR - FAN.DIM)) : 1;
+  if (!names) return .7 + .3 * o;
+  return px ? o * clamp((FAN.HUGE * 1.6 - px) / (FAN.HUGE * .6)) : 1;
+}
+
+// Past the last ring whose names you can read, each line that goes further says how far ("→ 12×", meaning
+// back to 12× great-grandparents), at a steady size on screen. Click one to put that person in the middle.
+// view: { x, y, k }; w, h: the box the fan is drawn in.
+function fanDeeps(F, view, w, h) {
+  const { k } = view, R = g => F.radii[Math.min(g, F.radii.length - 1)];
+  const readable = g => g && F.sizes[g] && F.sizes[g] * k >= (FAN.DIM + FAN.CLEAR) / 2;
+  const mid = s => -FAN.SPAN / 2 + (s.i + .5) * FAN.SPAN / 2 ** s.g;
+  const seen = s => {
+    if (!s.n || !readable(s.g)) return false;
+    const [x, y] = fanPt((R(s.g) + R(s.g + 1)) / 2, mid(s)), sx = view.x + x * k, sy = view.y + y * k;
+    return sx >= 0 && sx <= w && sy >= 0 && sy <= h;
+  };
+  const at = new Map(F.slots.map(s => [s.g + ':' + s.i, s]));
+  const beyond = new Map();
+  const anySeen = s => {
+    if (!s || !s.n) return false;
+    if (beyond.has(s)) return beyond.get(s);
+    const v = seen(s) || anySeen(at.get(s.g + 1 + ':' + 2 * s.i)) || anySeen(at.get(s.g + 1 + ':' + (2 * s.i + 1)));
+    beyond.set(s, v);
+    return v;
+  };
+  const f = n => n.toFixed(3), out = [];
+  F.slots.forEach(s => {
+    if (!(s.D >= s.g + 2) || !seen(s) || anySeen(at.get(s.g + 1 + ':' + 2 * s.i)) || anySeen(at.get(s.g + 1 + ':' + (2 * s.i + 1)))) return;
+    // Up to 12px on screen, no taller than the wedge is wide there.
+    const am = mid(s), [x, y] = fanPt(R(s.g + 1) + 5 / k, am);
+    const fs = Math.min(12, R(s.g + 1) * k * FAN.SPAN / 2 ** s.g * Math.PI / 180 * .85) / k;
+    if (fs * k < 6) return;
+    const rot = am < 0 ? am + 90 : am - 90, left = am < 0, says = fanEsc(s.n.n) + '’s line goes back to ' + fanEsc(fanGen(s.D).toLowerCase());
+    // The arrow sits by the ring and points out, on either side.
+    const label = left ? (s.D - 2) + '× ←' : '→ ' + (s.D - 2) + '×';
+    // A clear box behind the text takes clicks between the letters, too.
+    const bw = label.length * fs * FAN.EM + 6 / k, bh = fs * 1.5;
+    out.push("<g class='fan-p fan-deep' data-uid='" + fanEsc(s.n.uid) + "' tabindex='0' role='button' style='--c:var(--s" + s.side + ")' aria-label='" + says +
+      "' transform='rotate(" + f(rot) + ' ' + f(x) + ' ' + f(y) + ")'>" +
+      "<rect x='" + f(left ? x - bw + 3 / k : x - 3 / k) + "' y='" + f(y - bh / 2) + "' width='" + f(bw) + "' height='" + f(bh) + "'/>" +
+      "<text class='" + (left ? 'end' : 'start') + "' x='" + f(x) + "' y='" + f(y) + "' font-size='" + f(fs) + "' stroke-width='" + f(3 / k) +
+      "' dominant-baseline='middle'>" + label + '</text><title>' + says + '</title></g>');
+  });
+  return out.join('');
+}
+
+// A generation lit from the key: everyone in it and the wedges from the middle out to each of them, as
+// "g:i" keys; ends: the people in it, for dots where their ring is too thin to see.
+function fanLit(F, g) {
+  const lit = new Set(), ends = [];
+  F.slots.forEach(s => {
+    if (!s.n || s.g !== g) return;
+    ends.push(s);
+    for (let gg = s.g, i = s.i; gg >= 0; gg--, i >>= 1) lit.add(gg + ':' + i);
+  });
+  return { lit, ends };
+}
+function fanSpots(F, ends, k) {
+  const R = g => F.radii[Math.min(g, F.radii.length - 1)], wide = s => R(s.g + 1) * k * FAN.SPAN / 2 ** s.g * Math.PI / 180;
+  return ends.filter(s => (R(s.g + 1) - R(s.g)) * k < 10 || wide(s) < 10).map(s => {
+    const [x, y] = fanPt((R(s.g) + R(s.g + 1)) / 2, -FAN.SPAN / 2 + (s.i + .5) * FAN.SPAN / 2 ** s.g);
+    return "<circle cx='" + x.toFixed(3) + "' cy='" + y.toFixed(3) + "' r='" + (4.5 / k).toFixed(3) + "' stroke-width='" + (1.5 / k).toFixed(3) + "' style='--c:var(--s" + s.side + ")'/>";
+  }).join('');
+}
+
+// How two people are connected: the path between them, in words, and where each card goes on its chart.
+// No DOM, so it runs in the page and in Node tests. Ported from a working family-tree site and made general.
+
+
+// Each person's children by blood, worked out once per model.
+const kidsCache = new WeakMap();
+function kidsOf(M) {
+  if (!kidsCache.has(M)) {
+    const m = new Map();
+    M.people.forEach(n => M.parentsOf(n).forEach(p => { if (!m.has(p)) m.set(p, []); m.get(p).push(n); }));
+    kidsCache.set(M, m);
+  }
+  return kidsCache.get(M);
+}
+
+// The path between two people: fewest marriages first, then fewest steps. Within one family the path goes up
+// to a shared ancestor and back down; a marriage crosses into another family, where it can climb again.
+// Returns the stretches between marriages, each [first person, last person], or null when nothing joins them.
+function kinStretches(M, from, to) {
+  const kids = kidsOf(M), up = new Set(), down = new Set();
+  let met = [{ n: from, start: from, prev: null, d: 0 }];
+  while (met.length) {
+    // Everyone within this many marriages, nearest first: near[d] is d steps away.
+    const near = [], far = [];
+    const add = s => {
+      if ((s.falling ? down : up).has(s.n)) return;
+      (near[s.d] = near[s.d] || []).push(s);
+    };
+    met.forEach(s => { if (!down.has(s.n)) add(s); });
+    for (let d = 0; d < near.length; d++) for (const s of near[d] || []) {
+      const seen = s.falling ? down : up;
+      if (seen.has(s.n)) continue;
+      seen.add(s.n);
+      if (s.n === to) {
+        const out = [];
+        for (let x = s; x; x = x.prev) out.unshift([x.start, x.n]);
+        return out;
+      }
+      const step = (n, falling) => add({ n, start: s.start, prev: s.prev, d: d + 1, falling });
+      if (!s.falling) M.parentsOf(s.n).forEach(p => step(p, false));
+      (kids.get(s.n) || []).forEach(k => step(k, true));
+      M.spousesOf(s.n).forEach(w => far.push({ n: w, start: w, prev: s, d: d + 1 }));
+    }
+    met = far;
+  }
+  return null;
+}
+
+// One stretch by blood: the people from `a` up to the shared ancestor (left), from `b` up to it (right), and
+// the ancestor's partner when both are shared (mate).
+function bloodPath(M, a, b) {
+  const r = M.blood(a, b);
+  if (!r) return null;
+  const A = M.ancestors(a), B = M.ancestors(b);
+  // Each way up from n to the ancestor, one generation at a time.
+  const ways = (n, top, left) => left === 0 ? (n === top ? [[n]] : [])
+    : M.parentsOf(n).flatMap(p => ways(p, top, left - 1).map(w => [n, ...w]));
+  let best = null;
+  for (const [top, g] of A) {
+    if (g !== r.a || B.get(top) !== r.b) continue;
+    const left = ways(a, top, r.a), right = ways(b, top, r.b);
+    if (!r.a || !r.b) return { r, left: left[0], right: right[0], mate: null };
+    for (const l of left) for (const t of right) {
+      const mate = M.parentsOf(l[l.length - 2]).find(p => p !== top && M.parentsOf(t[t.length - 2]).includes(p)) || null;
+      if (mate) return { r, left: l, right: t, mate };
+      best = best || { r, left: l, right: t, mate };
+    }
+  }
+  return best;
+}
+
+// The path in words: a heading, and for marriages a sentence on each.
+function kinWords(M, a, b, stretches) {
+  // Two people with the same short name go by their full names.
+  const named = [...new Set(stretches.flat())];
+  const nm = n => named.some(x => x !== n && M.shortName(x) === M.shortName(n)) ? n.n : M.shortName(n);
+  const term = (from, n) => kinTerm(M.blood(from, n), M.sexOf(n));
+  const both = nm(a) + ' and ' + nm(b);
+  if (stretches.length === 1) {
+    const r = M.blood(a, b);
+    if (r.a === 0 && r.b === 0) return { head: 'That’s the same person', say: '' };
+    if (r.a > 1 && r.b > 1) return { head: both + ' are ' + kinTerm(r).replace(' cousin', ' cousins'), say: '' };
+    if (r.a === 1 && r.b === 1) {
+      const x = M.sexOf(a), y = M.sexOf(b), half = r.half ? 'half-' : '';
+      const kin = x !== 'u' && x === y ? half + bySex(x, 'sisters', 'brothers') : half ? 'half-siblings' : x !== 'u' && y !== 'u' ? 'brother and sister' : 'siblings';
+      return { head: both + ' are ' + kin, say: '' };
+    }
+    // Otherwise the older generation is named first: "Giovanni is Paolo’s great-grandfather".
+    const [old, young] = r.a < r.b ? [a, b] : [b, a];
+    return { head: nm(old) + ' is ' + nm(young) + '’s ' + term(young, old), say: '' };
+  }
+  const last = stretches.length - 1;
+  if (last === 1 && stretches.every(([x, y]) => x === y)) return { head: both + (M.unwed(a, b) ? ' were partners' : ' married'), say: '' };
+  const say = stretches.slice(0, -1).map(([s, e], i) => {
+    const next = stretches[i + 1][0], wed = M.unwed(e, next);
+    let t = s === e ? nm(e) + (i ? ' also' : '') : nm(s) + '’s ' + term(s, e) + ', ' + nm(e) + ',';
+    t += wed ? ' was the partner of ' + nm(next) : ' married ' + nm(next);
+    if (i + 1 === last && next !== b) t += ', ' + nm(b) + '’s ' + term(b, next);
+    return t + '.';
+  }).join(' ');
+  return { head: both + ' are related by marriage', say };
+}
+
+// Where everyone on the path goes: cards by column and row (a half column is the middle of two), the lines
+// from parents to a child, and the marriages. Row 0 is the top. Each card's `part` is its stretch, so each
+// family joined by a marriage can have its own colour.
+function kinLayout(M, stretches) {
+  const cards = [], lines = [], weds = [];
+  let col = 0, row = 0, prev = null;
+  stretches.forEach(([a, b], part) => {
+    const { r, left, right, mate } = bloodPath(M, a, b);
+    const put = (n, c, y) => { const k = { n, c, y, part }; cards.push(k); return k; };
+    const first = cards.length;
+    let end;
+    if (!r.a || !r.b) {
+      // Straight up, straight down, or one person between two marriages.
+      const run = r.a ? left : right.slice().reverse();
+      const set = run.map((n, i) => put(n, col, row + (r.a ? -i : i)));
+      set.slice(1).forEach((k, i) => lines.push(r.a ? { top: [k], kid: set[i] } : { top: [set[i]], kid: k }));
+      end = set[set.length - 1];
+    } else {
+      const top = row - r.a;
+      const l = left.slice(0, -1).map((n, i) => put(n, col, row - i));
+      const t = right.slice(0, -1).map((n, i) => put(n, col + 1, top + r.b - i));
+      const peak = left[left.length - 1];
+      // The couple sits over the two lines, the husband on the left.
+      const pair = mate && M.sexOf(peak) === 'f' ? [mate, peak] : [peak, mate];
+      const heads = mate ? [put(pair[0], col, top), put(pair[1], col + 1, top)] : [put(peak, col + .5, top)];
+      [l, t].forEach(side => {
+        side.slice(1).forEach((k, i) => lines.push({ top: [k], kid: side[i] }));
+        lines.push({ top: heads, kid: side[side.length - 1] });
+      });
+      end = t[0];
+      col++;
+    }
+    if (prev) weds.push({ a: prev, b: cards[first], unwed: M.unwed(prev.n, cards[first].n) });
+    prev = end;
+    row = end.y;
+    col++;
+  });
+  const min = Math.min(...cards.map(k => k.y));
+  cards.forEach(k => { k.y -= min; });
+  return { cards, lines, weds, cols: col, rows: Math.max(...cards.map(k => k.y)) + 1 };
+}
+
+// The page: draws the layout as SVG, pans and zooms, and shows a person's facts with the records behind
+// them. Runs after model.js and layout.js, with DATA = { title, tree, ledger, crops, from }.
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (s, size, weight) => { ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT; return ctx.measureText(String(s)).width; };
+function wrap(str, size, weight, maxW, maxLines) {
+  const words = String(str).split(/\s+/), out = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (measure(t, size, weight) <= maxW || !cur) cur = t; else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].replace(/\s*\S*$/, '') + '…'; }
+  return out;
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function el(name, attrs, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const M = buildModel(DATA.tree, DATA.ledger);
+const L = createLayout(M, { measure });
+const S = L.S;
+S.base = (DATA.from && M.byId.get(DATA.from)) || defaultBase(M);
+let selected = null;
+let view = { x: 0, y: 0, k: 1 };
+let gRoot = null;
+
+// Colours: the tree is one family colour. Each time the climb turns onto the other parent's side, that
+// branch, from there up, is the next family's colour (see seg in layout.js).
+const FAMILY = ['#2f6f9f', '#b0573a', '#3d8a5a', '#8a5aa8', '#b08a2a', '#2f8f8f', '#a8455f', '#5f6f2f'];
+const segColor = s => FAMILY[(s || 0) % FAMILY.length];
+
+const pillW = L.pillW;
+// Each line is tagged with whose it is, so following a line lights it (see lightLine):
+//   of: the uids it belongs to (any one lit lights it; with `all`, every one must be)
+//   need: one of these must be lit too        or: lit when one of `of` and one of these are lit
+function path(layer, d, stroke, tag, dashed) {
+  const p = el('path', { d, stroke, 'stroke-width': 1.5, fill: 'none', 'stroke-opacity': .8, 'stroke-dasharray': dashed ? '6 4' : null }, layer);
+  for (const k in tag || {}) p.dataset[k] = tag[k];
+  return p;
+}
+function lineLabel(layer, x, y, text) {
+  const w = pillW(text) - 8;
+  el('rect', { x: x - w / 2, y: y - 9, width: w, height: 18, rx: 3, fill: 'var(--ground)' }, layer);
+  el('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--ink-2)', 'font-family': FONT }, layer).textContent = text;
+}
+// A button fades with the card or cards it belongs to (owners).
+function pill(layer, x, y, text, color, key, title, owners) {
+  const w = pillW(text);
+  const g = el('g', { class: 'tpill' + (owners.some(c => S.lineSet.has(c)) ? '' : ' aside'), transform: 'translate(' + x + ',' + y + ')', tabindex: '0', role: 'button' }, layer);
+  g.dataset.tp = key;
+  g.dataset.of = owners.map(c => c.uid).join(' ');
+  if (title) el('title', {}, g).textContent = title;
+  el('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 10, fill: 'var(--surface)', stroke: color, 'stroke-width': 1.3 }, g);
+  el('text', { y: 3, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: color, 'font-family': FONT }, g).textContent = text;
+}
+const dropX = k => k.x + k.cards.indexOf(k.p) * (NC.W + NC.SP) + NC.W / 2;
+function drawUnit(U, gLinks, gTop) {
+  const SW = NC.W + NC.SP, X = c => U.x + U.cards.indexOf(c) * SW, stroke = segColor(U.seg);
+  // Marriage lines between the cards, at the height of the portrait.
+  U.fs.forEach(f => {
+    if (!f.spouse || U.cards.indexOf(f.spouse) < 0) return;
+    const a = Math.min(X(U.p), X(f.spouse)) + NC.W, b = Math.max(X(U.p), X(f.spouse));
+    path(gLinks, 'M' + a + ' ' + (U.y + NC.MY) + ' H' + b, stroke, { of: U.p.uid + ' ' + f.spouse.uid, all: '' }, f.fam.unmarried);
+  });
+  // Each marriage's line and button get their own lane, so two marriages' buttons never sit on each other.
+  U.groups.forEach((g, lane) => {
+    const ax = U.x + g.ax, top = U.y + (g.hasSp ? NC.MY : NC.H);
+    const pars = [U.p, g.hasSp ? g.f.spouse : null].filter(Boolean).map(c => c.uid).join(' ');
+    const pillY = U.y + (g.kids.length ? NC.BUS : NC.H + 30) + NC.LANE * lane;
+    if (g.kids.length) {
+      const kTop = U.y + NC.ROW, ds = g.kids.map(dropX), kids = g.kids.map(k => k.p.uid).join(' ');
+      if (ds.length === 1 && Math.abs(ds[0] - ax) < 1) path(gLinks, 'M' + ax + ' ' + top + ' V' + kTop, stroke, { of: pars, all: '', or: kids });
+      else {
+        path(gLinks, 'M' + ax + ' ' + top + ' V' + pillY, stroke, { of: pars, all: '', or: kids });
+        // The level line in pieces between drops, each belonging to the children beyond it, so following a
+        // line lights only the way to them.
+        const pts = [...new Set([ax, ...ds])].sort((a, b) => a - b);
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const beyond = g.kids.filter((k, m) => b <= ax ? ds[m] <= a : ds[m] >= b).map(k => k.p.uid).join(' ');
+          path(gLinks, 'M' + a + ' ' + pillY + ' H' + b, stroke, { of: beyond, need: pars });
+        }
+        g.kids.forEach((k, i) => path(gLinks, 'M' + ds[i] + ' ' + pillY + ' V' + kTop, stroke, { of: k.p.uid, need: pars }));
+      }
+    } else if (g.pill) path(gLinks, 'M' + ax + ' ' + top + ' V' + (pillY - 10), stroke, { of: pars, all: '' });
+    if (g.label && g.kids.length) lineLabel(gTop, ax, pillY, g.label);
+    if (g.pill) pill(gTop, ax, pillY, g.pill, stroke, g.key, g.closed ? 'Show them' : 'Hide them', [U.p, g.hasSp ? g.f.spouse : null].filter(Boolean));
+  });
+  if (U.sib) pill(gTop, U.x + U.sib.x, U.y + (U.sib.y ?? NC.H / 2), U.sib.text, stroke, U.sib.key, U.sib.title, [U.p]);
+  U.spSibs.forEach(s => pill(gTop, U.x + s.x, U.y + NC.H / 2, s.text, segColor(U.cardSeg.get(s.c)), s.key, s.title, [s.c]));
+  if (U.echo) {
+    const cx = U.x + NC.W / 2;
+    path(gLinks, 'M' + cx + ' ' + (U.y + NC.H) + ' V' + (U.y + NC.H + 20), stroke, { of: U.p.uid });
+    pill(gTop, cx, U.y + NC.H + 30, U.echo.text, stroke, U.echo.key, 'Go to ' + M.shortName(U.p) + ' beside their spouse', [U.p]);
+  }
+  U.ups.forEach(u => {
+    const nm = '↑ ' + M.shortName(u.c) + '’s parents', t = pillW(nm) <= NC.W + 40 ? nm : '↑ Parents';
+    const cx = X(u.c) + NC.W / 2;
+    path(gLinks, 'M' + cx + ' ' + (U.y - 22) + ' V' + U.y, segColor(U.cardSeg.get(u.c)), { of: u.c.uid });
+    pill(gTop, cx, U.y - 32, t, segColor(U.cardSeg.get(u.c)), u.key,
+      u.key[0] === 'b' ? 'Start the tree from ' + M.shortName(u.c) : u.key[0] === 'o' ? 'Show ' + M.shortName(u.c) + '’s parents'
+        : 'Show ' + M.shortName(u.c) + '’s parents instead', [u.c]);
+  });
+}
+function initials(n) {
+  const w = String(n.n).replace(/“[^”]*”/g, '').replace(/\([^)]*\)/g, '').replace(/\*/g, '').trim().split(/\s+/);
+  const last = w.length > 1 ? w[w.length - 1].replace(/^[a-z]+'/, '') : '';
+  return ((w[0] || '?')[0] + (last[0] || '')).toUpperCase();
+}
+function drawCard(v, parent) {
+  const n = v.n, W = NC.W, H = NC.H, stroke = segColor(v.seg), on = S.lineSet.has(n);
+  const grp = el('g', { class: 'card' + (on ? '' : ' aside'), transform: 'translate(' + v.x + ',' + v.y + ')', tabindex: '0', role: 'button' }, parent);
+  grp.dataset.uid = n.uid;
+  grp.dataset.color = stroke;
+  if (v.echo) grp.dataset.echo = '';
+  el('title', {}, grp).textContent = n.n + (lifeLine(n) ? ', ' + lifeLine(n) : '');
+  el('rect', { x: 0, y: 0, width: W, height: H, rx: 3, fill: 'var(--card)', filter: 'url(#shadow)' }, grp);
+  el('rect', { x: 0, y: 0, width: W, height: on ? 5 : 3, fill: stroke }, grp);
+  el('rect', { class: 'edge', x: 0, y: 0, width: W, height: H, rx: 3, fill: 'none', stroke, 'stroke-opacity': v.echo ? 1 : .3,
+    'stroke-width': v.echo ? 1.4 : 1, 'stroke-dasharray': v.echo ? '5 4' : null }, grp);
+  el('circle', { cx: W / 2, cy: NC.MY, r: 20, fill: stroke, 'fill-opacity': .14, stroke, 'stroke-opacity': .35 }, grp);
+  el('text', { x: W / 2, y: NC.MY + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: stroke, 'font-family': FONT }, grp).textContent = initials(n);
+  const lines = wrap(n.n, 12.5, 650, W - 14, 3);
+  let y = 70;
+  lines.forEach(t => { el('text', { x: W / 2, y, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 650, fill: 'var(--ink)', 'font-family': FONT }, grp).textContent = t; y += 15; });
+  el('text', { x: W / 2, y: y + 1, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-2)', 'font-family': FONT }, grp).textContent = lifeLine(n);
+  const relLines = v.rel ? wrap(v.rel, 10, 650, W - 8, 2) : [];
+  relLines.forEach((t, i) => el('text', { x: W / 2, y: H - 9 - (relLines.length - 1 - i) * 12.5, 'text-anchor': 'middle', 'font-size': 10,
+    'font-weight': 650, fill: stroke, 'font-family': FONT }, grp).textContent = t);
+  // Birth order among their brothers and sisters, in the top right corner.
+  const rk = M.rankOf(n);
+  if (rk) el('text', { x: W - 7, y: 17, 'text-anchor': 'end', 'font-size': 9.5, 'font-weight': 600, fill: 'var(--ink-3)', 'font-family': FONT }, grp)
+    .textContent = ordinal(rk.i) + ' of ' + rk.of;
+  // How many records back them, in the top left corner.
+  const recs = new Set(n.src.map(s => s.source)).size;
+  if (recs) {
+    const t = el('text', { x: 7, y: 17, 'font-size': 9.5, 'font-weight': 600, fill: 'var(--ink-3)', 'font-family': FONT }, grp);
+    t.textContent = recs + (recs === 1 ? ' record' : ' records');
+  }
+  if (n === S.base) {
+    const b = el('g', { transform: 'translate(' + (W / 2 - 18) + ',' + (H - 22) + ')' }, grp);
+    el('rect', { width: 36, height: 16, rx: 8, fill: stroke }, b);
+    el('text', { x: 18, y: 11.5, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#fff', 'font-family': FONT }, b).textContent = 'From';
+  }
+}
+function draw() {
+  L.build();
+  stage.textContent = '';
+  const defs = el('defs', {}, stage);
+  const f = el('filter', { id: 'shadow', x: '-10%', y: '-10%', width: '120%', height: '130%' }, defs);
+  el('feDropShadow', { dx: 0, dy: 1, stdDeviation: 1.5, 'flood-opacity': .12 }, f);
+  gRoot = el('g', {}, stage);
+  const gLinks = el('g', {}, gRoot), gCards = el('g', {}, gRoot), gTop = el('g', {}, gRoot);
+  S.units.forEach(U => drawUnit(U, gLinks, gTop));
+  // Parents to a child drawn beside their spouse on the same row: down, across just above the row, into the card.
+  S.units.forEach(U => U.groups.forEach(g => (g.links || []).forEach(k => {
+    const home = S.vis.find(w => w.n === k && !w.echo);
+    if (!home) return;
+    const ax = U.x + g.ax, top = U.y + (g.hasSp ? NC.MY : NC.H), y = home.y - 22, hx = home.x + NC.W / 2;
+    const pars = [U.p, g.hasSp ? g.f.spouse : null].filter(Boolean).map(c => c.uid).join(' ');
+    path(gLinks, 'M' + ax + ' ' + top + ' V' + y + ' H' + hx + ' V' + home.y, segColor(U.seg), { of: k.uid, need: pars }, true);
+  })));
+  S.vis.forEach(v => drawCard(v, gCards));
+  applyView();
+  highlight();
+  lineCache.clear();
+  litFrom = undefined;
+  lightLine(null);
+  $('from').textContent = S.base.n;
+  if (selected && !S.placed.includes(selected)) closePanel();
+  syncCentred();
+}
+function highlight() {
+  stage.querySelectorAll('.card').forEach(g => {
+    const on = selected && g.dataset.uid === selected.uid, rect = g.querySelector('rect.edge');
+    rect.setAttribute('stroke', on ? 'var(--ink)' : g.dataset.color);
+    rect.setAttribute('stroke-opacity', on || 'echo' in g.dataset ? 1 : .3);
+    rect.setAttribute('stroke-width', on ? 2.6 : 'echo' in g.dataset ? 1.4 : 1);
+  });
+}
+
+// Following a bloodline: hovering a card (or selecting one) lights that person's line, the ancestors they
+// descend through with both parents at each step, and every descendant with their spouses, and fades
+// everyone else. Someone who married in, with no parents on the tree, lights their spouse's ancestors too.
+function lineOf(n) {
+  const set = new Set([n]);
+  const ups = M.parentsOf(n).length ? [n] : [n, ...M.spousesOf(n)];
+  ups.forEach(x => M.ancestors(x).forEach((d, a) => set.add(a)));
+  const seen = new Set();
+  (function down(x) {
+    if (seen.has(x)) return;
+    seen.add(x);
+    set.add(x);
+    M.fams(x).forEach(f => { if (f.spouse) set.add(f.spouse); f.kids.forEach(down); });
+  })(n);
+  return set;
+}
+// Each person's line is worked out once per drawing.
+const lineCache = new Map();
+let litFrom;
+function lightLine(n) {
+  const from = n || selected;
+  if (from === litFrom) return;
+  litFrom = from;
+  if (from && !lineCache.has(from)) lineCache.set(from, lineOf(from));
+  const lit = from ? lineCache.get(from) : null;
+  stage.classList.toggle('lining', !!lit);
+  if (!gRoot) return;
+  const uids = lit ? new Set([...lit].map(x => x.uid)) : null;
+  gRoot.querySelectorAll('.card').forEach(g => g.classList.toggle('lit', !!uids && uids.has(g.dataset.uid)));
+  gRoot.querySelectorAll('[data-of]').forEach(e => {
+    const of = e.dataset.of.split(' '), has = u => uids.has(u);
+    const ok = uids && ('all' in e.dataset ? of.every(has) : of.some(has)) && (!e.dataset.need || e.dataset.need.split(' ').some(has));
+    const viaKids = uids && e.dataset.or && of.some(has) && e.dataset.or.split(' ').some(has);
+    e.classList.toggle('lit', !!(ok || viaKids));
+  });
+}
+stage.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse' || drag && drag.moved > 5) return;
+  const card = e.target.closest('.card');
+  lightLine(card ? M.byUid.get(card.dataset.uid) : null);
+});
+stage.addEventListener('pointerleave', () => lightLine(null));
+
+// Pan and zoom, as on the family-tree site the viewer came from.
+const K_MIN = .05, K_MAX = 2.2;
+function applyView() { if (gRoot) gRoot.setAttribute('transform', 'translate(' + view.x + ',' + view.y + ') scale(' + view.k + ')'); }
+const panelW = () => $('panel').hidden || innerWidth < 700 ? 0 : $('panel').offsetWidth;
+const topH = () => document.querySelector('header').offsetHeight;
+function centerOn(v, k) {
+  const r = stage.getBoundingClientRect();
+  view.k = k ?? Math.max(view.k, .62);
+  view.x = (r.width - panelW()) / 2 - (v.x + NC.W / 2) * view.k;
+  view.y = (innerWidth >= 700 ? topH() + (r.height - topH()) / 2 : r.height * .3) - (v.y + NC.H / 2) * view.k;
+  applyView();
+}
+function frameAll() {
+  const r = stage.getBoundingClientRect(), top = topH();
+  const xs = S.vis.map(v => v.x), ys = S.vis.map(v => v.y);
+  const x0 = Math.min(...xs) - 46, x1 = Math.max(...xs) + NC.W + 46, y0 = Math.min(...ys) - 60, y1 = Math.max(...ys) + NC.H + 60;
+  view.k = Math.max(K_MIN, Math.min(1, (r.width - panelW()) / (x1 - x0), (r.height - top) / (y1 - y0)));
+  // Too small to read: start on the person the tree is from.
+  if (view.k < .45) return centerOn(S.at.get(S.base), .8);
+  view.x = (r.width - panelW() - (x1 - x0) * view.k) / 2 - x0 * view.k;
+  view.y = top + (r.height - top - (y1 - y0) * view.k) / 2 - y0 * view.k;
+  applyView();
+}
+function zoomAt(mx, my, f) {
+  const k = Math.min(K_MAX, Math.max(K_MIN, view.k * f));
+  view.x = mx - (mx - view.x) * (k / view.k);
+  view.y = my - (my - view.y) * (k / view.k);
+  view.k = k;
+  applyView();
+}
+function zoomBy(f) { const r = stage.getBoundingClientRect(); zoomAt((r.width - panelW()) / 2, topH() + (r.height - topH()) / 2, f); }
+
+// Glide: run a move (a jump, Reset, the zoom buttons), then ease the view from where it was to where the
+// move put it. The zoom eases evenly and the middle of the screen travels in a straight line. Touching or
+// scrolling the tree stops it where it is.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let glideFrame = 0;
+function stopGlide() { cancelAnimationFrame(glideFrame); glideFrame = 0; }
+function glide(move) {
+  stopGlide();
+  const from = { ...view };
+  move();
+  const to = { ...view };
+  if (calm.matches || (from.x === to.x && from.y === to.y && from.k === to.k)) return;
+  const r = stage.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2;
+  const c0 = { x: (mx - from.x) / from.k, y: (my - from.y) / from.k }, c1 = { x: (mx - to.x) / to.k, y: (my - to.y) / to.k };
+  const t0 = performance.now(), dur = 450;
+  const step = now => {
+    const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+    view.k = from.k * Math.pow(to.k / from.k, e);
+    view.x = mx - (c0.x + (c1.x - c0.x) * e) * view.k;
+    view.y = my - (c0.y + (c1.y - c0.y) * e) * view.k;
+    if (t === 1) Object.assign(view, to);
+    applyView();
+    glideFrame = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  Object.assign(view, from);
+  applyView();
+  glideFrame = requestAnimationFrame(step);
+}
+// Let go of a drag while moving and the tree keeps sliding, slowing to a stop.
+function coast(trail, at) {
+  const recent = (trail || []).filter(p => at - p.t < 90);
+  if (calm.matches || recent.length < 2) return;
+  const a = recent[0], b = recent[recent.length - 1], dt = Math.max(1, b.t - a.t);
+  let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+  if (Math.hypot(vx, vy) < .15) return;
+  stopGlide();
+  let last = performance.now();
+  const step = now => {
+    const ms = Math.min(32, now - last);
+    last = now;
+    view.x += vx * ms;
+    view.y += vy * ms;
+    const f = Math.pow(.995, ms);
+    vx *= f; vy *= f;
+    applyView();
+    glideFrame = Math.hypot(vx, vy) > .02 ? requestAnimationFrame(step) : 0;
+  };
+  glideFrame = requestAnimationFrame(step);
+}
+
+// Fingers on the tree: one drags, two pinch to zoom around the point between them. A pinch zooms further
+// than the fingers spread, so one pinch covers more ground.
+const PINCH_GAIN = 1.8;
+// No text selection anywhere on the page till you let go, even if a drag crosses the header's words.
+function noSelect(e) {
+  if (e.button) return;
+  document.documentElement.classList.add('no-select');
+  getSelection().removeAllRanges();
+}
+const endNoSelect = () => document.documentElement.classList.remove('no-select');
+addEventListener('pointerup', endNoSelect);
+addEventListener('pointercancel', endNoSelect);
+document.addEventListener('selectstart', e => { if (document.documentElement.classList.contains('no-select')) e.preventDefault(); });
+const touches = new Map();
+let drag = null, pinch = null, lastTap = null;
+function startPinch() {
+  const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
+  pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, vx: view.x, vy: view.y, k: view.k };
+}
+stage.addEventListener('pointerdown', e => {
+  stopGlide();
+  // A button acts on pointerup without starting a drag.
+  if (e.target.closest('.tpill')) return;
+  noSelect(e);
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { stage.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer: drag without capture */ }
+  if (touches.size === 2) { drag = null; startPinch(); return; }
+  if (touches.size > 2) return;
+  // Pointer capture retargets pointerup to the stage, so remember what was under the pointer when it went down.
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: 0, target: e.target };
+  stage.classList.add('dragging');
+});
+stage.addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
+    const k = Math.min(K_MAX, Math.max(K_MIN, pinch.k * Math.pow(Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, PINCH_GAIN)));
+    const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    view.k = k;
+    view.x = mx - (pinch.mx - pinch.vx) * (k / pinch.k);
+    view.y = my - (pinch.my - pinch.vy) * (k / pinch.k);
+    applyView();
+    return;
+  }
+  if (!drag) return;
+  view.x = drag.vx + (e.clientX - drag.x);
+  view.y = drag.vy + (e.clientY - drag.y);
+  drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y));
+  (drag.trail = drag.trail || []).push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+  if (drag.trail.length > 6) drag.trail.shift();
+  applyView();
+});
+stage.addEventListener('pointerup', e => {
+  touches.delete(e.pointerId);
+  // Lifting one finger of a pinch carries on as a drag, never a tap.
+  if (pinch) {
+    pinch = null;
+    const [rest] = touches.entries();
+    if (rest) drag = { x: rest[1].x, y: rest[1].y, vx: view.x, vy: view.y, moved: 99, target: null };
+    return;
+  }
+  const d = drag;
+  drag = null;
+  stage.classList.remove('dragging');
+  const hit = d ? d.target : e.target;
+  if (d && d.moved > 5) { coast(d.trail, e.timeStamp); return; }
+  if (!hit || !hit.closest) return;
+  // Phones don't send a double-click, so two quick taps stand in for one.
+  if (e.pointerType === 'touch') {
+    const t = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (lastTap && t.at - lastTap.at < 350 && Math.abs(t.x - lastTap.x) + Math.abs(t.y - lastTap.y) < 30) {
+      lastTap = null;
+      glide(() => dblZoom(hit, e.clientX, e.clientY, false));
+      return;
+    }
+    lastTap = t;
+  }
+  activate(hit);
+});
+stage.addEventListener('pointercancel', e => { touches.delete(e.pointerId); pinch = null; drag = null; stage.classList.remove('dragging'); });
+// Scrolling zooms around the pointer. A trackpad pinch arrives as a wheel with ctrlKey; it zooms faster.
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  stopGlide();
+  const r = stage.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * .0014 * (e.ctrlKey ? 4.5 : 1)));
+}, { passive: false });
+// Double-click zooms: on a card it frames that person, on open canvas it zooms toward the pointer.
+// Hold shift or alt to zoom back out.
+stage.addEventListener('dblclick', e => { e.preventDefault(); glide(() => dblZoom(e.target, e.clientX, e.clientY, e.shiftKey || e.altKey)); });
+function dblZoom(target, cx, cy, out) {
+  const card = target.closest && target.closest('.card');
+  if (card && !out) {
+    const v = S.vis.find(v => v.n.uid === card.dataset.uid);
+    if (v) { centerOn(v, Math.min(K_MAX, Math.max(view.k * 1.7, 1.1))); return; }
+  }
+  const r = stage.getBoundingClientRect();
+  zoomAt(cx - r.left, cy - r.top, out ? 1 / 1.7 : 1.7);
+}
+// On the tree, a pinch moves the tree, never the whole page.
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+$('zin').onclick = () => fanOn ? fanZoom(1.25) : glide(() => zoomBy(1.25));
+$('zout').onclick = () => fanOn ? fanZoom(.8) : glide(() => zoomBy(.8));
+function activate(target) {
+  const tp = target.closest('.tpill');
+  if (tp) return press(tp.dataset.tp);
+  const card = target.closest('.card');
+  if (card) select(M.byUid.get(card.dataset.uid));
+}
+stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e.target); } });
+function press(key) {
+  // flip changes the state only; S.at still has the old positions until the redraw.
+  const r = L.flip(key);
+  if (!r) return;
+  if (r.goTo) {
+    draw();
+    const v = (r.echo && S.vis.find(v => v.n === r.goTo && v.echo)) || S.at.get(r.goTo);
+    if (v) glide(() => centerOn(v));
+    return;
+  }
+  // Redraw, holding the person still on screen.
+  const n = r.hold, a = n && S.at.get(n);
+  draw();
+  const b = n && S.at.get(n);
+  if (a && b) { view.x += (a.x - b.x) * view.k; view.y += (a.y - b.y) * view.k; applyView(); }
+  if (selected) select(selected, true);
+}
+
+// The panel: facts, family and the records behind them.
+const TYPE = { residence: 'Residence', census: 'Census', occupation: 'Occupation', immigration: 'Immigration', emigration: 'Emigration',
+  naturalization: 'Naturalization', military: 'Military', other: '' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtDate(s) {
+  if (!s) return '';
+  let m;
+  if ((m = /^(\d{4})\/(\d{4})$/.exec(s))) return m[1] + ' or ' + m[2];
+  if ((m = /^(\d{1,3})(\?+)$/.exec(s))) return m[1] + '0'.repeat(m[2].length) + 's';
+  const q = { '~': 'about ', '<': 'before ', '>': 'after ' }[s[0]] || '';
+  if (q) s = s.slice(1);
+  if (!(m = /^(\d{4})(?:-(\d\d)(?:-(\d\d))?)?$/.exec(s))) return q + s;
+  return q + [m[3] && +m[3], m[2] && MON[+m[2] - 1], m[1]].filter(Boolean).join(' ');
+}
+const placeName = p => p ? M.places[p] || p : '';
+const when = e => e ? [fmtDate(e.date), placeName(e.place)].filter(Boolean).join(', ') : '';
+const link = n => n ? '<a href="#" data-go="' + n.uid + '">' + esc(n.n) + '</a>' + (lifeLine(n) ? ' <span class="dim">' + esc(lifeLine(n)) + '</span>' : '') : '';
+function factRow(label, text, cites) {
+  return text ? '<tr><th>' + esc(label) + '</th><td>' + esc(text) + (cites ? ' <span class="cite">' + cites + '</span>' : '') + '</td></tr>' : '';
+}
+function select(n, keep) {
+  selected = n;
+  highlight();
+  lightLine(null);
+  if (!n) return;
+  // Records numbered as in the list at the end; each fact links to its own.
+  const recs = [...new Set(n.src.map(s => s.source))];
+  const srcFor = ev => [...new Set(n.src.filter(s => s.event === ev).map(s => s.source))]
+    .map(s => '<a href="#rec-' + esc(s.id) + '">' + (recs.indexOf(s) + 1) + '</a>').join(' ');
+  const rel = relationTo(M, S.base, n);
+  let h = '<button class="x" id="p-close" aria-label="Close">×</button>';
+  h += '<h2>' + esc(n.n) + '</h2>' + (lifeLine(n) ? '<p class="dim">' + esc(lifeLine(n)) + '</p>' : '');
+  // How they're related to the person the tree is from: the label opens the chart of the path between them.
+  // With no label, a link opens the chart to pick someone.
+  h += rel ? '<button class="p-rel" id="p-rel" type="button">' + esc(rel) + ' <span class="how">How?</span></button>'
+    : '<button class="p-how" id="p-rel" type="button">How are they related?</button>';
+  if (n !== S.base) h += '<button class="act" id="p-from">Center the tree on ' + esc(M.shortName(n)) + '</button>';
+  h += '<table class="facts">' + factRow('Born', when(n.birth), srcFor('birth')) + factRow('Died', when(n.death), srcFor('death'));
+  for (const e of n.events || []) {
+    const label = e.type === 'other' ? (e.text || 'Event') : TYPE[e.type] || e.type;
+    const text = [when(e), e.type === 'other' ? '' : e.text].filter(Boolean).join(' · ');
+    h += factRow(label, text || '—', srcFor(e.type));
+  }
+  h += '</table>';
+  const ps = M.parentsOf(n), fs = M.fams(n);
+  if (ps.length) h += '<h3>Parents</h3><p>' + ps.map(link).join('<br>') + '</p>';
+  fs.forEach(f => {
+    h += '<h3>' + (f.fam.unmarried ? 'Partner' : 'Married') + (f.fam.marriage ? ' <span class="dim">' + esc(when(f.fam.marriage)) + '</span>' : '') + '</h3>';
+    h += '<p>' + (f.spouse ? link(f.spouse) : '<span class="dim">Spouse unknown</span>') + '</p>';
+    if (f.kids.length) h += '<p class="kids">' + f.kids.map(link).join('<br>') + '</p>';
+  });
+  if (n.note) h += '<h3>Note</h3><p class="note">' + esc(n.note) + '</p>';
+  if (recs.length) {
+    h += '<h3>Records</h3><ol class="recs">';
+    recs.forEach(s => {
+      const evs = n.src.filter(x => x.source === s).map(x => x.event ? (TYPE[x.event] ?? x.event) || x.event : '').filter(Boolean);
+      h += '<li id="rec-' + esc(s.id) + '"><b>' + (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.title) + '</a>' : esc(s.title)) + '</b>';
+      if (evs.length) h += ' <span class="dim">(' + esc(evs.join(', ').replace(/^birth|^death/, w => w[0].toUpperCase() + w.slice(1))) + ')</span>';
+      s.entries.forEach(e => {
+        h += '<div class="ev"><div class="dim">' + esc(e.id) + (e.status ? ' · ' + esc(e.status) : '') + (e.proof ? ' · ' + esc(e.proof) : '') + '</div>';
+        if (e.verbatim) h += '<blockquote>' + esc(e.verbatim) + '</blockquote>';
+        if (e.crop && DATA.crops) h += '<img loading="lazy" src="' + esc(DATA.crops + e.crop) + '" alt="The entry in the record">';
+        if (e.source) h += '<div class="dim">' + esc(e.source) + '</div>';
+        if (e.skeptic) h += '<div class="sk">' + esc(e.skeptic) + '</div>';
+        h += '</div>';
+      });
+      h += '</li>';
+    });
+    h += '</ol>';
+  } else h += '<p class="dim">No records listed for this person yet.</p>';
+  const p = $('panel');
+  p.innerHTML = h;
+  p.hidden = false;
+  if (!keep) p.scrollTop = 0;
+  $('p-close').onclick = closePanel;
+  const fb = $('p-from');
+  if (fb) fb.onclick = () => { centreTree(n); select(n); fanRebase(); };
+  $('p-rel').onclick = () => rel ? openRelated(S.base, n) : openRelated(n, null);
+  viewLink();
+}
+function closePanel() { selected = null; $('panel').hidden = true; highlight(); lightLine(null); if (fanOn) fanPaint(); viewLink(); }
+$('panel').addEventListener('click', e => {
+  const a = e.target.closest('[data-go]');
+  if (!a) return;
+  e.preventDefault();
+  goTo(M.byUid.get(a.dataset.go));
+});
+// The tree centred on someone, from the panel or a #centered link: the header says so, and its × goes back to
+// the starting view. Any other move that starts the tree from someone else drops it.
+let centred = null;
+function centreTree(n) {
+  centred = n;
+  S.base = n;
+  draw();
+  glide(() => centerOn(S.at.get(n)));
+}
+function syncCentred() {
+  if (centred && S.base !== centred) centred = null;
+  $('centred').hidden = !centred;
+  $('fromWrap').hidden = !!centred;
+  if (centred) $('centredName').textContent = M.shortName(centred);
+  viewLink();
+}
+$('centred').onclick = () => $('reset').onclick();
+function goTo(n) {
+  if (!n) return;
+  if (fanOn) return fanGoTo(n);
+  L.show(n);
+  draw();
+  select(n);
+  glide(() => centerOn(S.at.get(n), Math.max(view.k, .8)));
+}
+
+// Search.
+const q = $('q'), hits = $('hits');
+let found = [];
+const fold = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+q.addEventListener('input', () => {
+  const t = fold(q.value.trim());
+  found = t ? M.people.filter(p => fold(p.n).includes(t)).slice(0, 12) : [];
+  hits.innerHTML = found.map((p, i) => '<li><a href="#" data-i="' + i + '">' + esc(p.n) + ' <span class="dim">' + esc(lifeLine(p)) + '</span></a></li>').join('');
+  hits.hidden = !found.length;
+});
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && found[0]) { goTo(found[0]); hits.hidden = true; q.blur(); } if (e.key === 'Escape') { q.value = ''; hits.hidden = true; } });
+hits.addEventListener('click', e => { const a = e.target.closest('[data-i]'); if (!a) return; e.preventDefault(); goTo(found[+a.dataset.i]); hits.hidden = true; });
+
+$('open').onclick = () => { S.openEverything = !S.openEverything; S.sibOpen.clear(); S.kidsOpen.clear(); $('open').textContent = S.openEverything ? 'Close families' : 'Open all families'; draw(); };
+$('reset').onclick = () => { if (fanOn) return fanReset(); S.base = (DATA.from && M.byId.get(DATA.from)) || defaultBase(M); S.climbPick.clear(); S.sibOpen.clear(); S.kidsOpen.clear(); S.openEverything = false; $('open').textContent = 'Open all families'; closePanel(); draw(); glide(frameAll); };
+addEventListener('keydown', e => { if ($('relDlg').open) return; if (e.key === 'Escape' && !$('panel').hidden) closePanel(); if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+
+// The panel opens below the header, which wraps on narrow screens.
+const fitHeader = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px');
+addEventListener('resize', fitHeader);
+document.title = DATA.title;
+$('title').textContent = DATA.title;
+$('count').textContent = M.people.length + ' people · ' + M.sources.length + ' records';
+
+// The fan on the page: switching between the tree and the fan, pan and zoom, clicking someone to put them in
+// the middle, Back, and the key that lights a generation. Runs after render.js (uses select, esc, glide's
+// calm, PINCH_GAIN, FAMILY); fan.js draws.
+
+const fanEl = $('fan');
+let fanOn = false, fanRoot = null, fanView = { x: 0, y: 0, k: 1 }, F = null, fanGlide = 0;
+const fanUndos = [];           // who was in the middle before, and the view, for Back
+let fanHover = null, fanPinned = null, fanKeyOpen = false;
+try { fanKeyOpen = localStorage.getItem('agentree-fan-key') === '1'; } catch (e) { /* no storage: start closed */ }
+// The fan's colours are the tree's family colours.
+FAMILY.forEach((c, i) => fanEl.style.setProperty('--s' + i, c));
+fanEl.innerHTML = "<svg class='fan-svg' role='img' aria-label='Fan chart of ancestors'><g class='fan-g'></g></svg><div class='fan-key'></div>" +
+  "<div class='fan-hint'>Click anyone to put them in the middle and see their records. Drag to move; scroll to zoom.</div>";
+const fanSvg = fanEl.querySelector('.fan-svg'), fanG = fanEl.querySelector('.fan-g'), fanKey = fanEl.querySelector('.fan-key');
+const fanBox = () => ({ w: fanEl.clientWidth - panelW(), h: fanEl.clientHeight });
+
+// The link for what's showing: the fan says who's in its middle; the tree says whose details are open, and
+// who it's centred on (#centered/<id>[/<open person>]). While the "How are they related?" chart is open, it
+// keeps its own link.
+function viewLink() {
+  if ($('relDlg').open) return;
+  const open = selected ? encodeURIComponent(selected.id) : '';
+  const h = fanOn ? '#fan/' + encodeURIComponent(fanRoot.id)
+    : centred ? '#centered/' + encodeURIComponent(centred.id) + (open ? '/' + open : '') : open ? '#' + open : '';
+  history.replaceState(null, '', h || location.pathname + location.search);
+}
+
+// The fan opens on `root`: whoever's details are open, else the person the tree is from.
+function showView(fan, root = selected || S.base) {
+  fanOn = fan;
+  document.body.classList.toggle('fan-on', fan);
+  fanEl.hidden = !fan;
+  $('vTree').setAttribute('aria-pressed', !fan);
+  $('vFan').setAttribute('aria-pressed', fan);
+  if (fan) {
+    if (root !== fanRoot || !F) { fanRoot = root; fanDraw(); fanFitView(); } else fanDraw();
+  } else {
+    // Back on the tree, open the line to whoever is in the fan's middle.
+    if (fanRoot && fanRoot !== S.base && !S.placed.includes(fanRoot)) { L.show(fanRoot); draw(); }
+  }
+  backUI();
+  viewLink();
+}
+$('vTree').onclick = () => fanOn && showView(false);
+$('vFan').onclick = () => !fanOn && showView(true);
+
+function fanDraw() {
+  F = drawFan(M, fanRoot, { home: S.base, selected });
+  fanG.innerHTML = F.svg;
+  fanKey.innerHTML = "<button type='button' class='fan-key-btn' aria-expanded='" + fanKeyOpen + "'>" + esc(F.summary) + '</button><ol>' +
+    F.key.map(r => "<li data-g='" + r.g + "'" + (String(r.g) === fanPinned ? " class='pinned'" : '') + '><span>' + esc(r.label) + '</span><b>' + r.found + ' of ' + r.of + '</b></li>').join('') + '</ol>';
+  fanApply();
+  fanLight();
+}
+function fanApply() {
+  fanG.setAttribute('transform', 'translate(' + fanView.x + ' ' + fanView.y + ') scale(' + fanView.k + ')');
+  fanG.querySelectorAll('.fan-ring, .fan-t').forEach(l => {
+    const names = l.classList.contains('fan-t'), o = fanFade(+l.dataset.fs || 0, fanView.k, names);
+    l.style.opacity = o;
+    if (names) l.style.visibility = o ? '' : 'hidden';
+  });
+  const { w, h } = fanBox();
+  fanG.querySelector('.fan-deeps').innerHTML = fanDeeps(F, fanView, w, h);
+  // A pinned generation stays lit, its dots kept to size, as you zoom.
+  if (fanPinned && !fanHover) fanLight();
+}
+function fanFitView() { fanStop(); const { w, h } = fanBox(); fanView = fanFit(F, w, h); fanApply(); }
+function fanCenter(n, keepView) {
+  if (!n || n === fanRoot) return;
+  fanUndos.push({ root: fanRoot, view: { ...fanView } });
+  if (fanUndos.length > 60) fanUndos.shift();
+  fanRoot = n;
+  fanPinned = null;
+  fanDraw();
+  if (!keepView) fanFitView();
+  backUI();
+  viewLink();
+}
+function fanBack() {
+  const u = fanUndos.pop();
+  if (!u) return;
+  fanStop();
+  fanRoot = u.root;
+  fanPinned = null;
+  fanView = u.view;
+  fanDraw();
+  backUI();
+  viewLink();
+}
+function backUI() { const b = $('fanBack'); b.hidden = !fanOn; b.disabled = !fanUndos.length; }
+$('fanBack').onclick = fanBack;
+function fanReset() { fanCenter(S.base); fanFitView(); }
+// From search or the details' family links: open them and put them in the middle.
+function fanGoTo(n) { select(n); fanCenter(n); fanPaint(); }
+// Whoever's details are open is outlined.
+function fanPaint() { fanEl.querySelectorAll('.fan-p').forEach(g => g.classList.toggle('on', !!selected && g.dataset.uid === selected.uid)); }
+// The tree was started from someone else: the thread down now goes to them.
+function fanRebase() { if (fanOn) fanDraw(); }
+
+// The key: hover a generation to light it; click to keep it lit while you zoom and move, again to let go.
+function fanLight() {
+  const g = fanHover || fanPinned, spots = fanG.querySelector('.fan-spots');
+  if (!spots || !F) return;
+  fanG.classList.toggle('hl', g != null);
+  const { lit, ends } = g != null ? fanLit(F, +g) : { lit: new Set(), ends: [] };
+  fanG.querySelectorAll('.fan-p[data-s], .fan-t text').forEach(p => p.classList.toggle('lit', lit.has(p.dataset.s)));
+  spots.innerHTML = fanSpots(F, ends, fanView.k);
+}
+fanKey.addEventListener('click', e => {
+  if (e.target.closest('.fan-key-btn')) {
+    fanKeyOpen = !fanKeyOpen;
+    e.target.closest('.fan-key-btn').setAttribute('aria-expanded', fanKeyOpen);
+    try { localStorage.setItem('agentree-fan-key', fanKeyOpen ? '1' : ''); } catch (err) { /* not remembered */ }
+    return;
+  }
+  const li = e.target.closest('li[data-g]');
+  if (!li) return;
+  fanPinned = fanPinned === li.dataset.g ? null : li.dataset.g;
+  fanKey.querySelectorAll('li[data-g]').forEach(x => x.classList.toggle('pinned', x.dataset.g === fanPinned));
+  fanLight();
+});
+fanKey.addEventListener('mouseover', e => { const li = e.target.closest('li[data-g]'); fanHover = li ? li.dataset.g : null; fanLight(); });
+fanKey.addEventListener('mouseleave', () => { fanHover = null; fanLight(); });
+// Escape lets go of a pinned generation first, before it closes the details.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !fanOn || !fanPinned || $('relDlg').open) return;
+  e.stopPropagation();
+  fanPinned = null;
+  fanKey.querySelectorAll('li.pinned').forEach(x => x.classList.remove('pinned'));
+  fanLight();
+}, true);
+
+// Pan and zoom, as on the tree.
+function fanStop() { cancelAnimationFrame(fanGlide); fanGlide = 0; }
+function fanZoomAt(px, py, f) {
+  const k = Math.min(F.kMax, Math.max(.05, fanView.k * f));
+  fanView = { x: px - (px - fanView.x) * k / fanView.k, y: py - (py - fanView.y) * k / fanView.k, k };
+  fanApply();
+}
+function fanZoom(f) { fanStop(); const { w, h } = fanBox(); fanZoomAt(w / 2, h / 2, f); }
+// Let go of a drag while moving and the fan keeps sliding, slowing to a stop.
+function fanCoast(trail, at) {
+  const recent = trail.filter(p => at - p.t < 90);
+  if (calm.matches || recent.length < 2) return;
+  const a = recent[0], b = recent[recent.length - 1], dt = Math.max(1, b.t - a.t);
+  let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+  if (Math.hypot(vx, vy) < .15) return;
+  let last = performance.now();
+  const step = now => {
+    const ms = Math.min(32, now - last);
+    last = now;
+    fanView.x += vx * ms;
+    fanView.y += vy * ms;
+    const f = Math.pow(.995, ms);
+    vx *= f; vy *= f;
+    fanApply();
+    fanGlide = Math.hypot(vx, vy) > .02 ? requestAnimationFrame(step) : 0;
+  };
+  fanGlide = requestAnimationFrame(step);
+}
+{
+  // One finger drags; two pinch to zoom around the point between them.
+  const fingers = new Map();
+  let fdrag = null, fpinch = null;
+  fanSvg.addEventListener('pointerdown', e => {
+    fanStop();
+    if (e.button) return;
+    noSelect(e);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) {
+      const [a, b] = [...fingers.values()], r = fanSvg.getBoundingClientRect();
+      try { fanSvg.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ }
+      fdrag = null;
+      fpinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, vx: fanView.x, vy: fanView.y, k: fanView.k };
+      return;
+    }
+    if (fingers.size > 2) return;
+    fdrag = { x: e.clientX, y: e.clientY, vx: fanView.x, vy: fanView.y, moved: false, trail: [] };
+  });
+  fanSvg.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fpinch && fingers.size === 2) {
+      const [a, b] = [...fingers.values()], r = fanSvg.getBoundingClientRect();
+      const k = Math.min(F.kMax, Math.max(.05, fpinch.k * Math.pow(Math.hypot(a.x - b.x, a.y - b.y) / fpinch.d, PINCH_GAIN)));
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      fanView = { x: mx - (fpinch.mx - fpinch.vx) * (k / fpinch.k), y: my - (fpinch.my - fpinch.vy) * (k / fpinch.k), k };
+      fanApply();
+      return;
+    }
+    if (!fdrag) return;
+    const dx = e.clientX - fdrag.x, dy = e.clientY - fdrag.y;
+    if (!fdrag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!fdrag.moved) try { fanSvg.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ }
+    fdrag.moved = true;
+    fdrag.trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+    if (fdrag.trail.length > 6) fdrag.trail.shift();
+    fanView.x = fdrag.vx + dx;
+    fanView.y = fdrag.vy + dy;
+    fanApply();
+  });
+  const end = e => {
+    fingers.delete(e.pointerId);
+    // Lifting one finger of a pinch carries on as a drag, never a tap or a glide.
+    if (fpinch) {
+      fpinch = null;
+      const [rest] = fingers.values();
+      fdrag = rest && e.type === 'pointerup' ? { x: rest.x, y: rest.y, vx: fanView.x, vy: fanView.y, moved: true, trail: [] } : null;
+      return;
+    }
+    const d = fdrag;
+    fdrag = null;
+    if (d && d.moved && e.type === 'pointerup') fanCoast(d.trail, e.timeStamp);
+    if (!d || d.moved || e.type !== 'pointerup') return;
+    const g = e.target.closest('.fan-p');
+    if (g) fanPick(g);
+  };
+  fanSvg.addEventListener('pointerup', end);
+  fanSvg.addEventListener('pointercancel', end);
+  fanSvg.addEventListener('wheel', e => {
+    e.preventDefault();
+    fanStop();
+    const r = fanSvg.getBoundingClientRect();
+    fanZoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015) * (e.deltaMode ? 30 : 1)));
+  }, { passive: false });
+  fanSvg.addEventListener('keydown', e => {
+    const g = e.target.closest('.fan-p');
+    if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fanPick(g); }
+  });
+}
+// Someone further out comes to the middle, and their details follow along if they're open; clicking the one
+// already in the middle opens them.
+function fanPick(g) {
+  const n = M.byUid.get(g.dataset.uid);
+  if (!n) return;
+  if (n === fanRoot || !$('panel').hidden) select(n);
+  if (n !== fanRoot) fanCenter(n);
+  fanPaint();
+}
+addEventListener('resize', () => { if (fanOn) fanApply(); });
+
+// "How are they related?": any two people, and only the path between them, in a dialog over the tree. Each
+// pair has its own link, #related/<id>/<id>. Runs after render.js and fanview.js; connect.js finds the path.
+
+const relDlg = $('relDlg'), relResults = $('relResults'), relIn = [$('relA'), $('relB')], relLinkBtn = $('relLink');
+const relWho = [null, null];
+let relHits = [], relCur = -1, relAt = 1;
+const relHash = () => '#related/' + relWho.filter(Boolean).map(n => encodeURIComponent(n.id)).join('/');
+function openRelated(a, b) {
+  relWho[0] = a; relWho[1] = b;
+  if (!relDlg.open) relDlg.showModal();
+  drawRelated();
+  if (a && b) relLinkBtn.focus(); else relIn[a ? 1 : 0].focus();
+}
+function drawRelated() {
+  const [a, b] = relWho, chart = $('relChart'), say = $('relSay');
+  relWho.forEach((n, i) => { relIn[i].value = n ? n.n : ''; });
+  relShow([]);
+  relLinkBtn.hidden = !(a && b);
+  relLinkBtn.textContent = 'Copy link';
+  if (a || b) history.replaceState(null, '', relHash());
+  chart.innerHTML = '';
+  chart.removeAttribute('style');
+  if (!a || !b) { say.innerHTML = '<p>Pick two people to see how they’re connected.</p>'; return; }
+  const path = kinStretches(M, a, b);
+  if (!path) { say.innerHTML = '<h3>No connection on the tree yet</h3>'; return; }
+  const words = kinWords(M, a, b, path);
+  say.innerHTML = '<h3>' + esc(words.head) + '</h3>' + (words.say ? '<p>' + esc(words.say) + '</p>' : '');
+  // Narrower cards on a phone, so one shared couple and both lines fit.
+  const small = innerWidth <= 720, W = small ? 150 : 180, H = 62, GAP = small ? 20 : 28, ROW = H + 30, WED = 76;
+  const K = kinLayout(M, path);
+  // A marriage needs a wider gap, for its label.
+  const at = [0];
+  for (let c = 1; c < K.cols; c++) at[c] = at[c - 1] + W + (K.weds.some(w => w.b.c === c) ? WED : GAP);
+  const X = c => Number.isInteger(c) ? at[c] : (at[c - .5] + at[c + .5]) / 2, mid = k => X(k.c) + W / 2, Y = k => k.y * ROW;
+  const d = K.lines.map(({ top, kid }) => {
+    const y = Y(kid), x = mid(kid);
+    const px = top.reduce((t, k) => t + mid(k), 0) / top.length;
+    const py = top.length > 1 ? Y(top[0]) + H / 2 : Y(top[0]) + H;
+    return "<path d='M" + px + ' ' + py + 'V' + (y - 15) + 'H' + x + 'V' + y + "'/>";
+  });
+  K.lines.filter(l => l.top.length > 1).forEach(({ top: [p, q] }) => d.push("<path d='M" + (X(p.c) + W) + ' ' + (Y(p) + H / 2) + 'H' + X(q.c) + "'/>"));
+  K.weds.forEach(w => d.push("<path class='wed' d='M" + (X(w.a.c) + W) + ' ' + (Y(w.a) + H / 2) + 'H' + X(w.b.c) + "'/>"));
+  chart.style.width = at[K.cols - 1] + W + 'px';
+  chart.style.height = (K.rows - 1) * ROW + H + 'px';
+  // Each family the path crosses into by marriage has its own colour.
+  chart.innerHTML = "<svg aria-hidden='true'>" + d.join('') + '</svg>' +
+    K.cards.map(k => "<button type='button' class='rel-card" + (k.n === a || k.n === b ? ' end' : '') + "' data-go='" + k.n.uid + "' title='" + esc(k.n.n).replace(/'/g, '&#39;') +
+      "' style='--c:" + segColor(k.part) + ';left:' + X(k.c) + 'px;top:' + Y(k) + 'px;width:' + W + 'px;height:' + H + "px'><b>" + esc(k.n.n) +
+      '</b><span>' + esc(lifeLine(k.n)) + '</span></button>').join('') +
+    K.weds.map(w => "<span class='rel-wed' style='left:" + (X(w.a.c) + W + X(w.b.c)) / 2 + 'px;top:' + (Y(w.a) + H / 2) + "px'>" + (w.unwed ? 'partners' : 'married') + '</span>').join('');
+  $('relBody').scrollTo(0, 0);
+}
+// Names under the two boxes. An empty box offers the person the tree is from.
+function relShow(list) { relHits = list; relCur = list.length ? 0 : -1; relPaint(); }
+function relPaint() {
+  relResults.hidden = !relHits.length;
+  relResults.innerHTML = relHits.map((n, i) => "<button type='button' data-i='" + i + "'" + (i === relCur ? " class='cur'" : '') + '>' + esc(n.n) +
+    ' <span class="dim">' + esc(lifeLine(n)) + '</span></button>').join('');
+  const cur = relResults.querySelector('.cur');
+  if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+function relSearch(i) {
+  relAt = i;
+  const t = fold(relIn[i].value.trim());
+  if (!t) return relShow(relWho.includes(S.base) ? [] : [S.base]);
+  relShow(M.people.filter(p => fold(p.n).includes(t)).slice(0, 12));
+  if (!relHits.length && t.length > 1) { relResults.hidden = false; relResults.innerHTML = "<div class='none'>No one by that name.</div>"; }
+}
+function relPick(i) {
+  const n = relHits[i];
+  if (!n) return;
+  relWho[relAt] = n;
+  drawRelated();
+  const empty = relWho.indexOf(null);
+  if (empty >= 0) relIn[empty].focus(); else relIn[relAt].blur();
+}
+relIn.forEach((box, i) => {
+  box.addEventListener('focus', () => { relAt = i; if (relWho[i]) { box.select(); relShow([]); } else relSearch(i); });
+  box.addEventListener('input', () => relSearch(i));
+  // Leaving a box half typed puts back who was in it.
+  box.addEventListener('blur', () => { box.value = relWho[i] ? relWho[i].n : ''; });
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !relResults.hidden) { e.preventDefault(); box.value = relWho[i] ? relWho[i].n : ''; relShow([]); return; }
+    if (!relHits.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); relCur = (relCur + 1) % relHits.length; relPaint(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); relCur = (relCur - 1 + relHits.length) % relHits.length; relPaint(); }
+    if (e.key === 'Enter') { e.preventDefault(); relPick(relCur); }
+  });
+});
+// Pressing a name keeps the typing box focused until the click picks it.
+relResults.addEventListener('mousedown', e => e.preventDefault());
+relResults.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) relPick(+b.dataset.i); });
+$('relSwap').onclick = () => { relWho.reverse(); drawRelated(); };
+$('relClose').onclick = () => relDlg.close();
+relLinkBtn.onclick = () => {
+  const url = location.href.split('#')[0] + relHash();
+  navigator.clipboard.writeText(url).then(() => { relLinkBtn.textContent = 'Link copied'; }, () => prompt('Link to these two people:', url));
+};
+relDlg.addEventListener('click', e => {
+  if (e.target === relDlg) { relDlg.close(); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) { relDlg.close(); goTo(M.byUid.get(go.dataset.go)); return; }
+  if (!e.target.closest('.rel-pick')) relShow([]);
+});
+// Closed, the link goes back to what's showing behind it.
+relDlg.addEventListener('close', viewLink);
+
+// Start: draw the tree and open what the link asks for. "#<id>" opens that person on the tree; "#fan" opens
+// the fan, "#fan/<id>" with that person in the middle; "#centered/<id>" is the tree centred on that person,
+// "#centered/<id>/<id>" with the second person's details open; "#related/<id>/<id>" opens the chart of how
+// two people are related. The link is read before the first drawing, which rewrites it.
+function route(first) {
+  const h = location.hash.slice(1), [view, a, b] = h.split('/').map(decodeURIComponent), who = x => (x && M.byId.get(x)) || null;
+  if (first) { fitHeader(); draw(); }
+  if (view !== 'related' && relDlg.open) relDlg.close();
+  if (view === 'fan') showView(true, who(a) || S.base);
+  else if (view === 'centered' && who(a)) {
+    if (fanOn) showView(false);
+    centred = S.base = who(a);
+    draw();
+    centerOn(S.at.get(centred), .8);
+    if (who(b)) who(b) === who(a) ? select(who(b)) : goTo(who(b));
+  } else if (view === 'related' && (who(a) || who(b))) { if (first) frameAll(); openRelated(who(a), who(b)); }
+  else if (who(decodeURIComponent(h))) goTo(who(decodeURIComponent(h)));
+  else if (first) frameAll();
+}
+route(true);
+// A link pasted into the open page.
+addEventListener('hashchange', () => route(false));
+
+</script>
+</body>
+</html>

@@ -31,6 +31,18 @@ We're extremely appreciative of these services for opening their archives and th
 
 To see what a project looks like a few sessions in, open `examples/sample-project/`.
 
+## The tree viewer
+
+`tree.mjs view` writes your tree as one HTML file that opens in any browser. Click anyone for their facts and the records behind them, and center the tree on them:
+
+![The tree centered on one person, with his details open](docs/images/centered.png)
+
+Pick any two people to see how they're related, through shared ancestors or through marriages:
+
+![How two people are related by marriage, as a chart](docs/images/related.png)
+
+To try it, open `examples/demo-tree/tree.html`: a made-up family of 66 people over nine generations.
+
 ## Archive adapters
 
 Adapters search archive sites and save copies of the record images to your computer. Each one is off until you turn it on in `agentree.json`, where you also set how fast it goes.

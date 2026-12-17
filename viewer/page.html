@@ -39,6 +39,17 @@ button:hover{border-color:var(--ink-3)}
 #stage.lining .card.lit{opacity:1}
 #stage.lining [data-of]:not(.lit){opacity:.1}
 #stage.lining [data-of].lit{opacity:1}
+/* Buttons fade with their cards, a little less, so they still read as buttons. */
+#stage .tpill.aside{opacity:.75}
+#stage.lining .tpill[data-of]:not(.lit){opacity:.4}
+#stage .tpill:is(:hover,:focus-visible),#stage.lining .tpill[data-of]:is(:hover,:focus-visible){opacity:1}
+/* While dragging the tree or the fan, no text on the page gets selected. */
+html.no-select,html.no-select *{-webkit-user-select:none!important;user-select:none!important}
+/* The tree centred on someone from the panel: the header says so, and its × goes back to the start. */
+.chip{display:inline-flex;align-items:center;gap:0;max-width:260px;border-radius:999px;padding:4px 10px 4px 12px;font-size:12px;white-space:pre}
+.chip[hidden]{display:none}
+.chip b{overflow:hidden;text-overflow:ellipsis}
+.chip svg{width:10px;height:10px;flex:none;margin-left:8px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .card:focus{outline:none}
 .card:focus-visible rect.edge{stroke:var(--ink);stroke-opacity:1;stroke-width:2}
 .tpill{cursor:pointer}
@@ -60,6 +71,42 @@ button:hover{border-color:var(--ink-3)}
 .ev blockquote{margin:4px 0;font-family:Georgia,serif;font-style:italic}
 .ev img{display:block;max-width:100%;margin:6px 0;border-radius:4px;border:1px solid var(--rule)}
 .ev .sk{margin-top:4px;color:var(--ink-2)}
+/* How they're related to the person the tree is from: the label opens the chart of the path between them. */
+#panel .p-rel{display:inline-flex;gap:6px;margin:8px 0 2px;padding:3px 11px;border:0;border-radius:999px;background:var(--ground);font-size:13px;font-weight:600;text-align:left}
+#panel .p-rel .how{font-weight:500;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#panel .p-how{display:block;margin:8px 0 2px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+/* How two people are related: just the people on the path between them. */
+#relDlg{max-width:min(1180px,calc(100% - 32px));width:max-content;min-width:min(620px,calc(100% - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--rule);border-top:4px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+#relDlg[open]{display:flex;flex-direction:column}
+#relDlg::backdrop{background:rgba(0,0,0,.35)}
+.rel-top{flex:0 0 auto;padding:18px 22px 14px;border-bottom:1px solid var(--rule)}
+.rel-head{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.rel-head h2{flex:1;font-size:19px;margin:0}
+.rel-head button[hidden]{display:none}
+.rel-pick{display:flex;align-items:center;gap:8px;position:relative}
+.rel-pick input{flex:1 1 0;min-width:0;font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink)}
+.rel-pick button{flex:0 0 auto;padding:6px 9px}
+.rel-pick button svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rel-results{position:absolute;z-index:2;top:100%;left:0;right:0;max-height:300px;overflow:auto;margin-top:4px;padding:4px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.rel-results button{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:6px 8px;background:none}
+.rel-results button.cur,.rel-results button:hover{background:var(--ground)}
+.rel-results .none{padding:8px;color:var(--ink-3)}
+.rel-body{flex:1 1 auto;overflow:auto;padding:18px 22px 26px;min-height:240px}
+/* The words stay put and wrap while a wide chart scrolls under them. */
+.rel-say{position:sticky;left:0;max-width:680px;margin:0 auto 20px;text-align:center}
+.rel-say h3{font-size:22px;line-height:1.2;margin:0 0 5px;text-wrap:balance}
+.rel-say p{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink-2);text-wrap:pretty}
+.rel-chart{position:relative;margin:0 auto}
+.rel-chart svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.rel-chart path{fill:none;stroke:var(--ink-3);stroke-width:1.6}
+.rel-chart path.wed{stroke:var(--ink-2);stroke-width:2;stroke-dasharray:5 4}
+.rel-card{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:left;padding:5px 10px 4px;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-top:3px solid var(--c);border-radius:3px}
+.rel-card:hover{border-color:var(--c)}
+.rel-card b{font-size:13px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rel-card span{font-size:11.5px;color:var(--ink-3)}
+.rel-card.end{background:color-mix(in srgb,var(--c) 14%,var(--card));border-color:var(--c);border-width:2px 2px 2px;border-top-width:3px}
+.rel-wed{position:absolute;transform:translate(-50%,-100%);font-size:11.5px;font-weight:600;color:var(--ink-2);padding-bottom:3px}
+@media (max-width:700px){#relDlg{max-width:none;width:100%;min-width:0;height:100%;max-height:none;margin:0;border-radius:0}.rel-top{padding:14px 14px 12px}.rel-body{padding:16px 14px 24px}.rel-pick input{font-size:16px}.rel-say h3{font-size:19px}}
 /* Tree or fan. */
 .views{display:inline-flex}
 .views button{border-radius:0;margin-left:-1px}
@@ -67,7 +114,7 @@ button:hover{border-color:var(--ink-3)}
 .views button:last-child{border-radius:0 6px 6px 0}
 .views button[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 body.fan-on #stage{visibility:hidden}
-body.fan-on #open{display:none}
+body.fan-on #open,body.fan-on #centred{display:none}
 /* The fan lies over the tree, under the header. */
 #fan{--mark:#c99a06;position:fixed;z-index:1;left:0;right:0;bottom:0;top:var(--hdr,57px);background:var(--ground);overflow:hidden;user-select:none;-webkit-user-select:none}
 #fan[hidden]{display:none}
@@ -126,7 +173,8 @@ body.fan-on #open{display:none}
 <header>
   <h1 id="title">Family tree</h1>
   <span class="meta dim" id="count"></span>
-  <span class="meta">From <b id="from"></b></span>
+  <span class="meta" id="fromWrap">From <b id="from"></b></span>
+  <button id="centred" class="chip" type="button" title="Back to the starting view" hidden>Centered on <b id="centredName"></b><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
   <div class="views" role="group" aria-label="View"><button id="vTree" type="button" aria-pressed="true">Tree</button><button id="vFan" type="button" aria-pressed="false">Fan</button></div>
   <button id="fanBack" type="button" hidden disabled>Back</button>
   <button id="open" type="button">Open all families</button>
@@ -136,6 +184,18 @@ body.fan-on #open{display:none}
 <svg id="stage" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Family tree"></svg>
 <div id="fan" hidden></div>
 <aside id="panel" hidden></aside>
+<dialog id="relDlg" aria-labelledby="relTitle">
+  <div class="rel-top">
+    <div class="rel-head"><h2 id="relTitle">How are they related?</h2><button id="relLink" type="button">Copy link</button><button id="relClose" type="button">Close</button></div>
+    <div class="rel-pick">
+      <input id="relA" type="search" placeholder="First person…" autocomplete="off" aria-label="First person">
+      <button id="relSwap" type="button" aria-label="Swap the two people" title="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+      <input id="relB" type="search" placeholder="Second person…" autocomplete="off" aria-label="Second person">
+      <div class="rel-results" id="relResults" hidden></div>
+    </div>
+  </div>
+  <div class="rel-body" id="relBody"><div class="rel-say" id="relSay" aria-live="polite"></div><div class="rel-chart" id="relChart"></div></div>
+</dialog>
 <div class="controls">
   <div class="zoomers">
     <button id="zin" type="button" title="Zoom in" aria-label="Zoom in">+</button>

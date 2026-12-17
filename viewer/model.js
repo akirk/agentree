@@ -102,7 +102,7 @@ export function buildModel(tree, ledger = {}) {
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
 const TIMES = ['', 'once', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times'];
 export const ordinal = i => i + ((i % 100 >= 11 && i % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[i % 10] || 'th'));
-const bySex = (sex, f, m, x) => sex === 'f' ? f : sex === 'm' ? m : x;
+export const bySex = (sex, f, m, x) => sex === 'f' ? f : sex === 'm' ? m : x;
 // Three or more greats read as a number: "3rd-great-grandfather".
 const greats = k => k >= 3 ? ordinal(k) + '-great-' : 'great-'.repeat(Math.max(0, k));
 

@@ -53,10 +53,12 @@ function lineLabel(layer, x, y, text) {
   el('rect', { x: x - w / 2, y: y - 9, width: w, height: 18, rx: 3, fill: 'var(--ground)' }, layer);
   el('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: 'var(--ink-2)', 'font-family': FONT }, layer).textContent = text;
 }
-function pill(layer, x, y, text, color, key, title) {
+// A button fades with the card or cards it belongs to (owners).
+function pill(layer, x, y, text, color, key, title, owners) {
   const w = pillW(text);
-  const g = el('g', { class: 'tpill', transform: 'translate(' + x + ',' + y + ')', tabindex: '0', role: 'button' }, layer);
+  const g = el('g', { class: 'tpill' + (owners.some(c => S.lineSet.has(c)) ? '' : ' aside'), transform: 'translate(' + x + ',' + y + ')', tabindex: '0', role: 'button' }, layer);
   g.dataset.tp = key;
+  g.dataset.of = owners.map(c => c.uid).join(' ');
   if (title) el('title', {}, g).textContent = title;
   el('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 10, fill: 'var(--surface)', stroke: color, 'stroke-width': 1.3 }, g);
   el('text', { y: 3, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: color, 'font-family': FONT }, g).textContent = text;
@@ -92,14 +94,14 @@ function drawUnit(U, gLinks, gTop) {
       }
     } else if (g.pill) path(gLinks, 'M' + ax + ' ' + top + ' V' + (pillY - 10), stroke, { of: pars, all: '' });
     if (g.label && g.kids.length) lineLabel(gTop, ax, pillY, g.label);
-    if (g.pill) pill(gTop, ax, pillY, g.pill, stroke, g.key, g.closed ? 'Show them' : 'Hide them');
+    if (g.pill) pill(gTop, ax, pillY, g.pill, stroke, g.key, g.closed ? 'Show them' : 'Hide them', [U.p, g.hasSp ? g.f.spouse : null].filter(Boolean));
   });
-  if (U.sib) pill(gTop, U.x + U.sib.x, U.y + (U.sib.y ?? NC.H / 2), U.sib.text, stroke, U.sib.key, U.sib.title);
-  U.spSibs.forEach(s => pill(gTop, U.x + s.x, U.y + NC.H / 2, s.text, segColor(U.cardSeg.get(s.c)), s.key, s.title));
+  if (U.sib) pill(gTop, U.x + U.sib.x, U.y + (U.sib.y ?? NC.H / 2), U.sib.text, stroke, U.sib.key, U.sib.title, [U.p]);
+  U.spSibs.forEach(s => pill(gTop, U.x + s.x, U.y + NC.H / 2, s.text, segColor(U.cardSeg.get(s.c)), s.key, s.title, [s.c]));
   if (U.echo) {
     const cx = U.x + NC.W / 2;
     path(gLinks, 'M' + cx + ' ' + (U.y + NC.H) + ' V' + (U.y + NC.H + 20), stroke, { of: U.p.uid });
-    pill(gTop, cx, U.y + NC.H + 30, U.echo.text, stroke, U.echo.key, 'Go to ' + M.shortName(U.p) + ' beside their spouse');
+    pill(gTop, cx, U.y + NC.H + 30, U.echo.text, stroke, U.echo.key, 'Go to ' + M.shortName(U.p) + ' beside their spouse', [U.p]);
   }
   U.ups.forEach(u => {
     const nm = '↑ ' + M.shortName(u.c) + '’s parents', t = pillW(nm) <= NC.W + 40 ? nm : '↑ Parents';
@@ -107,7 +109,7 @@ function drawUnit(U, gLinks, gTop) {
     path(gLinks, 'M' + cx + ' ' + (U.y - 22) + ' V' + U.y, segColor(U.cardSeg.get(u.c)), { of: u.c.uid });
     pill(gTop, cx, U.y - 32, t, segColor(U.cardSeg.get(u.c)), u.key,
       u.key[0] === 'b' ? 'Start the tree from ' + M.shortName(u.c) : u.key[0] === 'o' ? 'Show ' + M.shortName(u.c) + '’s parents'
-        : 'Show ' + M.shortName(u.c) + '’s parents instead');
+        : 'Show ' + M.shortName(u.c) + '’s parents instead', [u.c]);
   });
 }
 function initials(n) {
@@ -176,6 +178,7 @@ function draw() {
   lightLine(null);
   $('from').textContent = S.base.n;
   if (selected && !S.placed.includes(selected)) closePanel();
+  syncCentred();
 }
 function highlight() {
   stage.querySelectorAll('.card').forEach(g => {
@@ -314,6 +317,16 @@ function coast(trail, at) {
 // Fingers on the tree: one drags, two pinch to zoom around the point between them. A pinch zooms further
 // than the fingers spread, so one pinch covers more ground.
 const PINCH_GAIN = 1.8;
+// No text selection anywhere on the page till you let go, even if a drag crosses the header's words.
+function noSelect(e) {
+  if (e.button) return;
+  document.documentElement.classList.add('no-select');
+  getSelection().removeAllRanges();
+}
+const endNoSelect = () => document.documentElement.classList.remove('no-select');
+addEventListener('pointerup', endNoSelect);
+addEventListener('pointercancel', endNoSelect);
+document.addEventListener('selectstart', e => { if (document.documentElement.classList.contains('no-select')) e.preventDefault(); });
 const touches = new Map();
 let drag = null, pinch = null, lastTap = null;
 function startPinch() {
@@ -324,6 +337,7 @@ stage.addEventListener('pointerdown', e => {
   stopGlide();
   // A button acts on pointerup without starting a drag.
   if (e.target.closest('.tpill')) return;
+  noSelect(e);
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer: drag without capture */ }
   if (touches.size === 2) { drag = null; startPinch(); return; }
@@ -460,8 +474,12 @@ function select(n, keep) {
     .map(s => '<a href="#rec-' + esc(s.id) + '">' + (recs.indexOf(s) + 1) + '</a>').join(' ');
   const rel = relationTo(M, S.base, n);
   let h = '<button class="x" id="p-close" aria-label="Close">×</button>';
-  h += '<h2>' + esc(n.n) + '</h2><p class="dim">' + esc(lifeLine(n)) + (rel ? ' · ' + esc(rel) : '') + '</p>';
-  if (n !== S.base) h += '<button class="act" id="p-from">Start the tree from ' + esc(M.shortName(n)) + '</button>';
+  h += '<h2>' + esc(n.n) + '</h2>' + (lifeLine(n) ? '<p class="dim">' + esc(lifeLine(n)) + '</p>' : '');
+  // How they're related to the person the tree is from: the label opens the chart of the path between them.
+  // With no label, a link opens the chart to pick someone.
+  h += rel ? '<button class="p-rel" id="p-rel" type="button">' + esc(rel) + ' <span class="how">How?</span></button>'
+    : '<button class="p-how" id="p-rel" type="button">How are they related?</button>';
+  if (n !== S.base) h += '<button class="act" id="p-from">Center the tree on ' + esc(M.shortName(n)) + '</button>';
   h += '<table class="facts">' + factRow('Born', when(n.birth), srcFor('birth')) + factRow('Died', when(n.death), srcFor('death'));
   for (const e of n.events || []) {
     const label = e.type === 'other' ? (e.text || 'Event') : TYPE[e.type] || e.type;
@@ -501,7 +519,8 @@ function select(n, keep) {
   if (!keep) p.scrollTop = 0;
   $('p-close').onclick = closePanel;
   const fb = $('p-from');
-  if (fb) fb.onclick = () => { S.base = n; draw(); glide(() => centerOn(S.at.get(n))); select(n); fanRebase(); };
+  if (fb) fb.onclick = () => { centreTree(n); select(n); fanRebase(); };
+  $('p-rel').onclick = () => rel ? openRelated(S.base, n) : openRelated(n, null);
   viewLink();
 }
 function closePanel() { selected = null; $('panel').hidden = true; highlight(); lightLine(null); if (fanOn) fanPaint(); viewLink(); }
@@ -511,6 +530,23 @@ $('panel').addEventListener('click', e => {
   e.preventDefault();
   goTo(M.byUid.get(a.dataset.go));
 });
+// The tree centred on someone, from the panel or a #centered link: the header says so, and its × goes back to
+// the starting view. Any other move that starts the tree from someone else drops it.
+let centred = null;
+function centreTree(n) {
+  centred = n;
+  S.base = n;
+  draw();
+  glide(() => centerOn(S.at.get(n)));
+}
+function syncCentred() {
+  if (centred && S.base !== centred) centred = null;
+  $('centred').hidden = !centred;
+  $('fromWrap').hidden = !!centred;
+  if (centred) $('centredName').textContent = M.shortName(centred);
+  viewLink();
+}
+$('centred').onclick = () => $('reset').onclick();
 function goTo(n) {
   if (!n) return;
   if (fanOn) return fanGoTo(n);
@@ -535,7 +571,7 @@ hits.addEventListener('click', e => { const a = e.target.closest('[data-i]'); if
 
 $('open').onclick = () => { S.openEverything = !S.openEverything; S.sibOpen.clear(); S.kidsOpen.clear(); $('open').textContent = S.openEverything ? 'Close families' : 'Open all families'; draw(); };
 $('reset').onclick = () => { if (fanOn) return fanReset(); S.base = (DATA.from && M.byId.get(DATA.from)) || defaultBase(M); S.climbPick.clear(); S.sibOpen.clear(); S.kidsOpen.clear(); S.openEverything = false; $('open').textContent = 'Open all families'; closePanel(); draw(); glide(frameAll); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('panel').hidden) closePanel(); if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+addEventListener('keydown', e => { if ($('relDlg').open) return; if (e.key === 'Escape' && !$('panel').hidden) closePanel(); if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
 
 // The panel opens below the header, which wraps on narrow screens.
 const fitHeader = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px');

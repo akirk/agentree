@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { buildModel, kinTerm, relationTo, lifeLine } from '../viewer/model.js';
 import { createLayout, defaultBase, NC } from '../viewer/layout.js';
 import { drawFan, fanSlots, fanRings, fanThread, fanFit, fanFade, fanDeeps, fanLit, FAN } from '../viewer/fan.js';
+import { kinStretches, bloodPath, kinWords, kinLayout } from '../viewer/connect.js';
 import { buildViewer } from '../lib/viewer.mjs';
 import { checkTree } from '../lib/tree.mjs';
 import { pickPerson, relate } from '../lib/relate.mjs';
@@ -225,6 +226,51 @@ test('fan: names are escaped', () => {
   assert.match(svg, /O&#39;Rossi &lt;b&gt;/);
 });
 
+test('connect: the path between two people, in words', () => {
+  const { M } = setup();
+  const say = (a, b) => { const p = kinStretches(M, id(M, a), id(M, b)); return p && kinWords(M, id(M, a), id(M, b), p); };
+  const ends = p => p.map(([s, e]) => s.id + '-' + e.id).join(' x ');
+  assert.equal(say('marco', 'anna').head, 'Marco and Anna are first cousins');
+  assert.equal(say('paolo', 'giovanni').head, 'Giovanni is Paolo’s great-grandfather');
+  assert.equal(say('marco', 'dino').head, 'Marco and Dino are brothers');
+  assert.equal(say('marco', 'ugo').head, 'Marco and Ugo are half-brothers');
+  assert.equal(say('paolo', 'paolo').head, 'That’s the same person');
+  // Fewest marriages first: Elena's son Marco married Pietro's daughter Anna.
+  assert.equal(ends(kinStretches(M, id(M, 'elena'), id(M, 'pietro'))), 'elena-marco x anna-pietro');
+  assert.deepEqual(say('elena', 'pietro'), { head: 'Elena and Pietro are related by marriage', say: 'Elena’s son, Marco, married Anna, Pietro’s daughter.' });
+  assert.deepEqual(say('dino', 'rosa'), { head: 'Dino and Rosa are related by marriage', say: 'Dino’s father, Luca, married Rosa.' });
+  assert.equal(say('luca', 'rosa').head, 'Luca and Rosa married');
+  // Nothing joins them.
+  const lone = buildModel({ people: [P('a', 'Ada Rossi', 'f'), P('b', 'Bea Neri', 'f')] });
+  assert.equal(kinStretches(lone, lone.byId.get('a'), lone.byId.get('b')), null);
+});
+
+test('connect: every step is a real parent, child or marriage, and no two cards share a place', () => {
+  const { M } = setup();
+  for (const a of M.people) for (const b of M.people) {
+    if (a === b) continue;
+    const who = a.id + '/' + b.id, p = kinStretches(M, a, b);
+    if (!p) continue;
+    assert.equal(p[0][0], a, who);
+    assert.equal(p[p.length - 1][1], b, who);
+    assert.equal(!!M.blood(a, b), p.length === 1, who);
+    p.forEach(([s, e], i) => {
+      if (i) assert.ok(M.spousesOf(p[i - 1][1]).includes(s), who + ': not married');
+      const bp = bloodPath(M, s, e);
+      for (const side of [bp.left, bp.right]) side.slice(1).forEach((n, j) => assert.ok(M.parentsOf(side[j]).includes(n), who + ': not a parent'));
+      assert.equal(bp.left.at(-1), bp.right.at(-1), who);
+    });
+    assert.doesNotMatch(Object.values(kinWords(M, a, b, p)).join(' '), /undefined|null|NaN/, who);
+    const K = kinLayout(M, p), at = K.cards.map(k => k.c + ',' + k.y);
+    assert.equal(new Set(at).size, at.length, who + ': two cards in one place');
+    for (const w of K.weds) assert.ok(w.a.y === w.b.y && w.b.c - w.a.c === 1, who + ': marriage not side by side');
+  }
+  // First cousins: both lines up to the shared couple, who sit over them, the husband on the left.
+  const K = kinLayout(M, kinStretches(M, id(M, 'marco'), id(M, 'anna')));
+  assert.deepEqual(K.cards.filter(k => k.y === 0).map(k => k.n.id), ['giovanni', 'maria']);
+  assert.equal(K.rows, 3);
+});
+
 test('buildViewer: one page with the data and only the listed ledger lines', () => {
   const tree = structuredClone(TREE);
   tree.people[0].name = 'Giovanni </script> Rossi';
@@ -236,6 +282,14 @@ test('buildViewer: one page with the data and only the listed ledger lines', () 
   assert.ok(!/^export |^import /m.test(html));
   const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
   assert.doesNotThrow(() => new Script(js), 'the page script compiles');
+});
+
+test('the demo tree is valid and its page is built from the current viewer', () => {
+  const dir = new URL('../examples/demo-tree/', import.meta.url);
+  const tree = JSON.parse(readFileSync(new URL('tree.json', dir), 'utf8'));
+  assert.deepEqual(checkTree(tree), []);
+  assert.equal(readFileSync(new URL('tree.html', dir), 'utf8'), buildViewer({ tree, from: 'nora-corvino-1992' }),
+    'examples/demo-tree/tree.html is out of date: rebuild it (examples/demo-tree/README.md)');
 });
 
 test('tree.mjs view writes the page next to the tree', () => {
