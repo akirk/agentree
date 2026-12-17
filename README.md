@@ -37,8 +37,6 @@ Adapters search archive sites and save copies of the record images to your compu
 
 **These are just examples. If you don't see an adapter that you need, you can still use agentree—your coding harness will create its own adapter.** Point your agent to `docs/adding-an-archive.md`.
 
-Adapters are not required; agentree will build them on the fly.
-
 | Archive | What it holds | What you need |
 |---|---|---|
 | **FamilySearch** | Records and images from around the world | A free account |
