@@ -2,7 +2,7 @@
 
 A made-up family (Corvino, from the made-up towns of Valdoro and Montecerro, later in Hartford) for trying the tree viewer. Every person, date and record here is invented. 66 people over nine generations, with second cousins who married, a second marriage, an unmarried couple and parents not yet found.
 
-Open `tree.html` in a browser. Things to try:
+Open it online at <https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html>, or open `tree.html` in a browser. Things to try:
 
 - Click a person for their details, then "Center the tree on" them.
 - Click the relationship under a name ("Nora’s great-grandmother  How?") to see how they're related, or pick any two people.

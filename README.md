@@ -41,7 +41,7 @@ Pick any two people to see how they're related, through shared ancestors or thro
 
 ![How two people are related by marriage, as a chart](docs/images/related.png)
 
-To try it, open `examples/demo-tree/tree.html`: a made-up family of 66 people over nine generations.
+**[Try the demo](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html)**: a made-up family of 66 people over nine generations. Or jump to [two people related by marriage](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#related/walter-brandt-1930/carlo-ferrante-1905) or the [fan chart](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#fan/nora-corvino-1992).
 
 ## Archive adapters
 
