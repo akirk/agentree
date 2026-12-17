@@ -33,6 +33,8 @@ To see what a project looks like a few sessions in, open `examples/sample-projec
 
 ## The tree viewer
 
+**[Try the demo](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html)**: the Roosevelts, 143 people from Wikidata. Or jump to [how Franklin and Eleanor are related](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#related/franklin-delano-roosevelt-1882/eleanor-roosevelt-1884) or the [fan chart](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#fan/anna-roosevelt-halsted-1906).
+
 `tree.mjs view` writes your tree as one HTML file that opens in any browser. Click anyone for their facts and the records behind them, and center the tree on them:
 
 ![The tree centered on Franklin Roosevelt, with his details open](docs/images/centered.png)
@@ -44,8 +46,6 @@ Pick any two people to see how they're related, through shared ancestors or thro
 The fan chart shows one person's ancestors in rings, with empty wedges for parents not yet found:
 
 ![A fan chart of Anna Roosevelt's ancestors](docs/images/fan.png)
-
-**[Try the demo](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html)**: the Roosevelts, 143 people from Wikidata. Or jump to [how Franklin and Eleanor are related](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#related/franklin-delano-roosevelt-1882/eleanor-roosevelt-1884) or the [fan chart](https://pmaiorana.github.io/agentree/examples/demo-tree/tree.html#fan/anna-roosevelt-halsted-1906).
 
 ## Archive adapters
 
