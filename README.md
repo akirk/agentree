@@ -138,4 +138,4 @@ Type `/clear`, paste the last line, and a new session picks up where the last on
 
 ## License
 
-O'Saasy (MIT, except you can't offer agentree to others as a competing hosted service). See `LICENSE`.
+MIT. See `LICENSE`.
