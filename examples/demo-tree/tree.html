@@ -1103,7 +1103,16 @@ function kinWords(M, a, b, stretches) {
   if (stretches.length === 1) {
     const r = M.blood(a, b);
     if (r.a === 0 && r.b === 0) return { head: 'That’s the same person', say: '' };
-    if (r.a > 1 && r.b > 1) return { head: both + ' are ' + kinTerm(r).replace(' cousin', ' cousins'), say: '' };
+    if (r.a > 1 && r.b > 1) {
+      const plural = r.ancs.length > 1;
+      const ancestors = r.ancs.map(n => n.n).join(' and ');
+      const below = plural ? 'these ancestors' : 'this ancestor';
+      return {
+        head: both + ' are ' + kinTerm(r).replace(' cousin', ' cousins'),
+        say: 'Recorded common ancestor' + (plural ? 's' : '') + ': ' + ancestors + '. ' +
+          nm(a) + ' is ' + r.a + ' generations below ' + below + '; ' + nm(b) + ' is ' + r.b + ' generations below ' + below + '.',
+      };
+    }
     if (r.a === 1 && r.b === 1) {
       const x = M.sexOf(a), y = M.sexOf(b), half = r.half ? 'half-' : '';
       const kin = x !== 'u' && x === y ? half + bySex(x, 'sisters', 'brothers') : half ? 'half-siblings' : x !== 'u' && y !== 'u' ? 'brother and sister' : 'siblings';

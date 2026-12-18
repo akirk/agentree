@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Tree viewer: cousin relationships now name the recorded common ancestors and show how many generations each person is below them, explaining relationships such as first cousins once removed.
 - Tree viewer: "How are they related?" picks any two people and charts just the line between them, through shared ancestors and through marriages, with a sentence saying how. Open it from a person's relationship label or the link under their name. Each pair has its own link (`#related/<id>/<id>`).
 - Tree viewer: "Center the tree on" (was "Start the tree from") now shows "Centered on <name> ×" in the header, which goes back to the start. The tree centered on someone has its own link (`#centered/<id>`, `#centered/<id>/<open person>`), and links pasted into an open viewer now work.
 - Tree viewer: the tree's buttons fade with their cards when you follow a line, and dragging the tree or the fan no longer selects text on the page.

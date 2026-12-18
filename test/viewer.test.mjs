@@ -245,6 +245,31 @@ test('connect: the path between two people, in words', () => {
   assert.equal(kinStretches(lone, lone.byId.get('a'), lone.byId.get('b')), null);
 });
 
+test('connect: cousin explanations name the recorded ancestors and generation distances', () => {
+  const tree = structuredClone(TREE);
+  tree.people.push(P('child', 'Ada Bianchi', 'f'));
+  tree.families.push({ id: 'f-anna-child', partners: ['anna'], children: ['child'] });
+  const M = buildModel(tree);
+  const words = (a, b) => kinWords(M, id(M, a), id(M, b), kinStretches(M, id(M, a), id(M, b)));
+  assert.deepEqual(words('marco', 'anna'), {
+    head: 'Marco and Anna are first cousins',
+    say: 'Recorded common ancestors: Giovanni Rossi and Maria Neri. Marco is 2 generations below these ancestors; Anna is 2 generations below these ancestors.',
+  });
+  assert.deepEqual(words('marco', 'child'), {
+    head: 'Marco and Ada are first cousins once removed',
+    say: 'Recorded common ancestors: Giovanni Rossi and Maria Neri. Marco is 2 generations below these ancestors; Ada is 3 generations below these ancestors.',
+  });
+  assert.deepEqual(words('child', 'marco'), {
+    head: 'Ada and Marco are first cousins once removed',
+    say: 'Recorded common ancestors: Giovanni Rossi and Maria Neri. Ada is 3 generations below these ancestors; Marco is 2 generations below these ancestors.',
+  });
+  // One recorded common ancestor is still useful evidence for the explanation.
+  tree.families[0].partners = ['giovanni'];
+  const single = buildModel(tree), a = id(single, 'marco'), b = id(single, 'child');
+  assert.equal(kinWords(single, a, b, kinStretches(single, a, b)).say,
+    'Recorded common ancestor: Giovanni Rossi. Marco is 2 generations below this ancestor; Ada is 3 generations below this ancestor.');
+});
+
 test('connect: every step is a real parent, child or marriage, and no two cards share a place', () => {
   const { M } = setup();
   for (const a of M.people) for (const b of M.people) {
